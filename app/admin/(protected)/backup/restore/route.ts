@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { isAdminSession } from "@/lib/auth";
 import { isBackupTable } from "@/lib/backup";
+import { isSameOrigin } from "@/lib/request-guard";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -15,17 +16,7 @@ export async function POST(request: Request) {
 		return NextResponse.json({ error: "Unsupported media type" }, { status: 415 });
 	}
 
-	const origin = request.headers.get("origin");
-
-	if (origin) {
-		let sameSite = false;
-
-		try {
-			sameSite = new URL(origin).host === request.headers.get("host");
-		} catch {}
-
-		if (!sameSite) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-	}
+	if (!isSameOrigin(request)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
 	if (!(await isAdminSession())) {
 		return NextResponse.json({ error: "Forbidden" }, { status: 403 });

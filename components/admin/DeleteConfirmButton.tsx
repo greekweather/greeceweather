@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { createPortal } from "react-dom";
+import { nameOrUntitled, UNNAMED } from "@/lib/names";
 
 export function DeleteConfirmButton({
 	id,
@@ -40,7 +41,10 @@ export function DeleteConfirmButton({
 
 							<p>
 								Είσαι σίγουρος ότι θέλεις να διαγράψεις {grammar}{" "}
-								<strong className="delete-confirm-name">&ldquo;{name}&rdquo;</strong>
+								<strong className="delete-confirm-name">
+									«{nameOrUntitled(name, itemType === "ετικέτας" ? UNNAMED : undefined)}»
+								</strong>
+								;
 							</p>
 
 							<p className="delete-confirm-warning">Αυτή η ενέργεια δεν μπορεί να αναιρεθεί.</p>

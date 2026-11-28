@@ -2,6 +2,7 @@ import { deletePostAction } from "@/app/actions";
 import { DeleteConfirmButton } from "@/components/admin/DeleteConfirmButton";
 import { Pagination } from "@/components/admin/Pagination";
 import { RememberPostsQuery } from "@/components/admin/PostsListLink";
+import { EmptyState } from "@/components/EmptyState";
 import { formatDate } from "@/components/PostCard";
 import { pageSizeFor } from "@/lib/page-size";
 import { paginate } from "@/lib/pagination";
@@ -197,94 +198,94 @@ export default async function AdminPostsPage({
 					</div>
 				</div>
 
-				<div className="form-card admin-table-wrap">
-					<table className="admin-table">
-						<thead>
-							<tr>
-								<th>Τίτλος</th>
-								<th>Κατάσταση</th>
-								<th>{view === "draft" ? "Τελευταία αποθήκευση" : "Δημοσίευση"}</th>
-								<th></th>
-							</tr>
-						</thead>
-
-						<tbody>
-							{rows.map((post) => (
-								<tr key={post.id}>
-									<td>
-										<strong>
-											{post.title || <span className="empty-value">Το άρθρο δεν έχει τίτλο</span>}
-										</strong>
-										<br />
-										<small>{post.slug}</small>
-
-										{post.tagList.length > 0 && (
-											<span className="admin-post-tags">
-												{post.tagList.map((item) => (
-													<a key={item.id} href={query({ tag: item.id })}>
-														{item.name}
-													</a>
-												))}
-											</span>
-										)}
-									</td>
-
-									<td data-label="Κατάσταση">
-										<span className={`status ${post.published ? "published" : "draft"}`}>
-											{post.published ? "Δημοσιευμένο" : "Πρόχειρο"}
-										</span>
-									</td>
-
-									<td data-label={view === "draft" ? "Τελευταία αποθήκευση" : "Δημοσίευση"}>
-										{post.published ? (
-											formatDate(post.published_at)
-										) : (
-											<>
-												{formatDate(post.updated_at)}
-												{view !== "draft" && <small> · τελευταία αποθήκευση</small>}
-											</>
-										)}
-									</td>
-
-									<td
-										style={{
-											display: "flex",
-											gap: 8,
-											flexWrap: "wrap",
-										}}
-									>
-										<a className="button secondary" href={`/admin/posts/${post.id}/edit`}>
-											Επεξεργασία
-										</a>
-
-										{isLive(post.published, post.published_at) && (
-											<a
-												className="button secondary"
-												href={`/posts/${post.slug}`}
-												target="_blank"
-												rel="noopener noreferrer"
-											>
-												Προβολή ↗
-											</a>
-										)}
-
-										<DeleteConfirmButton
-											id={post.id}
-											name={post.title}
-											action={deletePostAction}
-											itemType="άρθρου"
-											grammar="το άρθρο"
-										/>
-									</td>
+				{!filtered.length ? (
+					<EmptyState>{view === "draft" ? "Δεν υπάρχουν πρόχειρα" : "Δεν υπάρχουν άρθρα"}</EmptyState>
+				) : (
+					<div className="form-card admin-table-wrap">
+						<table className="admin-table">
+							<thead>
+								<tr>
+									<th>Τίτλος</th>
+									<th>Κατάσταση</th>
+									<th>{view === "draft" ? "Τελευταία αποθήκευση" : "Δημοσίευση"}</th>
+									<th></th>
 								</tr>
-							))}
-						</tbody>
-					</table>
+							</thead>
 
-					{!filtered.length && (
-						<p>{view === "draft" ? "Δεν υπάρχουν πρόχειρα." : "Δεν υπάρχουν άρθρα."}</p>
-					)}
-				</div>
+							<tbody>
+								{rows.map((post) => (
+									<tr key={post.id}>
+										<td>
+											<strong>
+												{post.title || <span className="empty-value">Το άρθρο δεν έχει τίτλο</span>}
+											</strong>
+											<br />
+											<small>{post.slug}</small>
+
+											{post.tagList.length > 0 && (
+												<span className="admin-post-tags">
+													{post.tagList.map((item) => (
+														<a key={item.id} href={query({ tag: item.id })}>
+															{item.name}
+														</a>
+													))}
+												</span>
+											)}
+										</td>
+
+										<td data-label="Κατάσταση">
+											<span className={`status ${post.published ? "published" : "draft"}`}>
+												{post.published ? "Δημοσιευμένο" : "Πρόχειρο"}
+											</span>
+										</td>
+
+										<td data-label={view === "draft" ? "Τελευταία αποθήκευση" : "Δημοσίευση"}>
+											{post.published ? (
+												formatDate(post.published_at)
+											) : (
+												<>
+													{formatDate(post.updated_at)}
+													{view !== "draft" && <small> · τελευταία αποθήκευση</small>}
+												</>
+											)}
+										</td>
+
+										<td
+											style={{
+												display: "flex",
+												gap: 8,
+												flexWrap: "wrap",
+											}}
+										>
+											<a className="button secondary" href={`/admin/posts/${post.id}/edit`}>
+												Επεξεργασία
+											</a>
+
+											{isLive(post.published, post.published_at) && (
+												<a
+													className="button secondary"
+													href={`/posts/${post.slug}`}
+													target="_blank"
+													rel="noopener noreferrer"
+												>
+													Προβολή ↗
+												</a>
+											)}
+
+											<DeleteConfirmButton
+												id={post.id}
+												name={post.title}
+												action={deletePostAction}
+												itemType="άρθρου"
+												grammar="το άρθρο"
+											/>
+										</td>
+									</tr>
+								))}
+							</tbody>
+						</table>
+					</div>
+				)}
 
 				<Pagination {...pager} href={(page) => query({ page: String(page) })} />
 			</section>

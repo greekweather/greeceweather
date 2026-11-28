@@ -89,6 +89,36 @@ export async function getPublishedPosts(limit?: number): Promise<PostSummary[]> 
 	}));
 }
 
+// The current slug of the article that once had this slug, or null. Lets an old address (from a
+// notification, a shared link, a search result) reach the article after its slug was changed.
+export const getRedirectedSlug = cache(async (slug: string): Promise<string | null> => {
+	try {
+		const supabase = createPublicClient();
+
+		const { data: redirect } = await supabase
+			.from("post_slug_redirects")
+			.select("post_id")
+			.eq("old_slug", slug)
+			.maybeSingle();
+
+		if (!redirect) return null;
+
+		const { data: post } = await supabase
+			.from("posts")
+			.select("slug")
+			.eq("id", redirect.post_id)
+			.eq("published", true)
+			.not("published_at", "is", null)
+			.lte("published_at", new Date().toISOString())
+			.maybeSingle();
+
+		return post?.slug ?? null;
+	} catch {
+		// the table is not there yet: behave as before
+		return null;
+	}
+});
+
 // cache() lets generateMetadata and the page share one query per request.
 export const getPublishedPostBySlug = cache(async (slug: string): Promise<Post | null> => {
 	const supabase = createPublicClient();

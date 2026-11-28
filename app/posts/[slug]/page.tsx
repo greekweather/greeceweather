@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { AdminEditLink } from "@/components/AdminEditLink";
 import { ImageLightbox } from "@/components/ImageLightbox";
 import { JsonLd } from "@/components/JsonLd";
 import { Markdown } from "@/components/Markdown";
 import { formatDate } from "@/components/PostCard";
-import { getPublishedPostBySlug } from "@/lib/posts";
+import { getPublishedPostBySlug, getRedirectedSlug } from "@/lib/posts";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 import { plainText } from "@/lib/text";
 
@@ -45,7 +45,16 @@ export async function generateMetadata({
 export default async function PostPage({ params }: { params: Promise<{ slug: string }> }) {
 	const { slug } = await params;
 	const post = await getPublishedPostBySlug(slug);
-	if (!post) notFound();
+
+	if (!post) {
+		// the slug was changed: the old address leads to the article's new one
+		const current = await getRedirectedSlug(slug);
+
+		if (current) permanentRedirect(`/posts/${current}`);
+
+		notFound();
+	}
+
 	const url = `${SITE_URL}/posts/${post.slug}`;
 
 	return (

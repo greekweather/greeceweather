@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { EmptyState } from "@/components/EmptyState";
 import { ArchiveSearch } from "@/components/outlook/ArchiveSearch";
 import { OutlookGraphic } from "@/components/outlook/OutlookGraphic";
 import { OutlookViewer } from "@/components/outlook/OutlookViewer";
@@ -33,7 +34,7 @@ export default async function OutlooksPage() {
 			<PushToggle variant="card" />
 
 			{!latest ? (
-				<p>Δεν υπάρχει δημοσιευμένος χάρτης αυτή τη στιγμή.</p>
+				<EmptyState>Δεν υπάρχει δημοσιευμένος χάρτης αυτή τη στιγμή</EmptyState>
 			) : (
 				<>
 					<section aria-labelledby="latest-title">

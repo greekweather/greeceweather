@@ -1,6 +1,7 @@
 import { deleteBannerAction } from "@/app/actions";
 import { DeleteConfirmButton } from "@/components/admin/DeleteConfirmButton";
 import { Pagination } from "@/components/admin/Pagination";
+import { EmptyState } from "@/components/EmptyState";
 import { BANNER_STATUS_LABEL, getBannerStatus } from "@/lib/banner";
 import { pageSizeFor } from "@/lib/page-size";
 import { paginate } from "@/lib/pagination";
@@ -54,74 +55,76 @@ export default async function AdminBannerPage({
 			</header>
 
 			<section className="admin-section">
-				<div className="form-card admin-table-wrap">
-					<table className="admin-table">
-						<thead>
-							<tr>
-								<th>Περιεχόμενο</th>
-								<th>Κατάσταση</th>
-								<th>Έναρξη</th>
-								<th>Λήξη</th>
-								<th>Ενημέρωση</th>
-								<th></th>
-							</tr>
-						</thead>
+				{!data?.length ? (
+					<EmptyState>Δεν υπάρχουν μπάνερ</EmptyState>
+				) : (
+					<div className="form-card admin-table-wrap">
+						<table className="admin-table">
+							<thead>
+								<tr>
+									<th>Περιεχόμενο</th>
+									<th>Κατάσταση</th>
+									<th>Έναρξη</th>
+									<th>Λήξη</th>
+									<th>Ενημέρωση</th>
+									<th></th>
+								</tr>
+							</thead>
 
-						<tbody>
-							{pager.items.map((banner) => {
-								const enabledItems = [
-									banner.forecast_enabled,
-									banner.emergency_enabled,
-									banner.update_enabled,
-								].filter(Boolean).length;
+							<tbody>
+								{pager.items.map((banner) => {
+									const enabledItems = [
+										banner.forecast_enabled,
+										banner.emergency_enabled,
+										banner.update_enabled,
+									].filter(Boolean).length;
 
-								const status = getBannerStatus(banner);
+									const status = getBannerStatus(banner);
 
-								return (
-									<tr key={banner.id}>
-										<td>
-											<strong>Μπάνερ καιρού</strong>
-											<br />
-											<small>
-												{enabledItems} {enabledItems === 1 ? "ενεργό στοιχείο" : "ενεργά στοιχεία"}
-											</small>
-										</td>
+									return (
+										<tr key={banner.id}>
+											<td>
+												<strong>Μπάνερ καιρού</strong>
+												<br />
+												<small>
+													{enabledItems} {enabledItems === 1 ? "ενεργό στοιχείο" : "ενεργά στοιχεία"}
+												</small>
+											</td>
 
-										<td data-label="Κατάσταση">
-											<span className={`status ${status === "active" ? "published" : "draft"}`}>
-												{BANNER_STATUS_LABEL[status]}
-											</span>
-										</td>
+											<td data-label="Κατάσταση">
+												<span className={`status ${status === "active" ? "published" : "draft"}`}>
+													{BANNER_STATUS_LABEL[status]}
+												</span>
+											</td>
 
-										<td data-label="Έναρξη">
-											{banner.starts_at ? formatDate(banner.starts_at) : "Άμεσα"}
-										</td>
-										<td data-label="Λήξη">
-											{banner.ends_at ? formatDate(banner.ends_at) : "Χωρίς λήξη"}
-										</td>
-										<td data-label="Ενημέρωση">{formatDate(banner.updated_at)}</td>
+											<td data-label="Έναρξη">
+												{banner.starts_at ? formatDate(banner.starts_at) : "Άμεσα"}
+											</td>
+											<td data-label="Λήξη">
+												{banner.ends_at ? formatDate(banner.ends_at) : "Χωρίς λήξη"}
+											</td>
+											<td data-label="Ενημέρωση">{formatDate(banner.updated_at)}</td>
 
-										<td style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-											<a className="button secondary" href={`/admin/banner/${banner.id}/edit`}>
-												Επεξεργασία
-											</a>
+											<td style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+												<a className="button secondary" href={`/admin/banner/${banner.id}/edit`}>
+													Επεξεργασία
+												</a>
 
-											<DeleteConfirmButton
-												id={banner.id}
-												name="Μπάνερ καιρού"
-												action={deleteBannerAction}
-												itemType="μπάνερ"
-												grammar="το μπάνερ"
-											/>
-										</td>
-									</tr>
-								);
-							})}
-						</tbody>
-					</table>
-
-					{!data?.length && <p>Δεν υπάρχουν μπάνερ.</p>}
-				</div>
+												<DeleteConfirmButton
+													id={banner.id}
+													name="Μπάνερ καιρού"
+													action={deleteBannerAction}
+													itemType="μπάνερ"
+													grammar="το μπάνερ"
+												/>
+											</td>
+										</tr>
+									);
+								})}
+							</tbody>
+						</table>
+					</div>
+				)}
 
 				<Pagination {...pager} href={(n) => `/admin/banner?page=${n}`} />
 			</section>

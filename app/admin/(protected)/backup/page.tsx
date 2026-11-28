@@ -1,12 +1,16 @@
 import {
 	purgeAllDeletedAction,
 	purgeDeletedAction,
+	purgeSelectedDeletedAction,
 	restoreAllDeletedAction,
 	restoreDeletedAction,
+	restoreSelectedDeletedAction,
 } from "@/app/backup-actions";
 import { BackupRestore } from "@/components/admin/BackupRestore";
+import { DeletedItems } from "@/components/admin/DeletedItems";
 import { Pagination } from "@/components/admin/Pagination";
-import { PurgeConfirmButton } from "@/components/admin/PurgeConfirmButton";
+import { EmptyState } from "@/components/EmptyState";
+import { nameOrUntitled, UNNAMED } from "@/lib/names";
 import { pageSizeFor } from "@/lib/page-size";
 import { paginate } from "@/lib/pagination";
 import { createClient } from "@/lib/supabase/server";
@@ -49,13 +53,17 @@ export default async function BackupPage({
 			<section className="admin-section">
 				{restored && Number(restored) > 0 && (
 					<p className="backup-notice">
-						{Number(restored) > 1 ? `Επανήλθαν ${restored} στοιχεία.` : "Το στοιχείο επανήλθε."}
+						{Number(restored) > 1
+							? `Επανήλθαν ${restored} στοιχεία.`
+							: "Το στοιχείο επανήλθε."}
 					</p>
 				)}
 
 				{skipped && Number(skipped) > 0 && (
 					<p className="form-warning" role="alert">
-						{Number(skipped) > 1 ? `Παραλείφθηκαν ${skipped} στοιχεία` : "Παραλείφθηκε 1 στοιχείο"}
+						{Number(skipped) > 1
+							? `Παραλείφθηκαν ${skipped} στοιχεία`
+							: "Παραλείφθηκε 1 στοιχείο"}
 						: υπάρχει ήδη κάτι με το ίδιο slug. Μένουν στη λίστα· άλλαξε ή σβήσε το υπάρχον και
 						δοκίμασε ξανά.
 					</p>
@@ -74,99 +82,70 @@ export default async function BackupPage({
 							supabase/changes-2026-10-31.sql;
 						</p>
 					) : pager.total === 0 ? (
-						<p className="backup-summary">Δεν υπάρχουν διαγραμμένα στοιχεία.</p>
+						<EmptyState hint="Όταν σβήσεις κάτι, θα εμφανιστεί εδώ για 90 ημέρες.">
+							Δεν υπάρχουν διαγραμμένα στοιχεία
+						</EmptyState>
 					) : (
-						<div className="admin-table-wrap">
-							<table className="admin-table">
-								<thead>
-									<tr>
-										<th>Στοιχείο</th>
-										<th>Είδος</th>
-										<th>Διαγράφηκε</th>
-										<th></th>
-									</tr>
-								</thead>
-
-								<tbody>
-									{pager.items.map((item) => (
-										<tr key={item.id}>
-											<td>
-												<strong>
-													{item.label || <span className="empty-value">(χωρίς όνομα)</span>}
-												</strong>
-											</td>
-											<td data-label="Είδος">{TRASH_KIND_LABEL[item.kind as TrashKind]}</td>
-											<td data-label="Διαγράφηκε">{formatDateTime(item.created_at)}</td>
-											<td>
-												<form action={restoreDeletedAction}>
-													<input type="hidden" name="id" value={item.id} />
-													<button className="button secondary" type="submit">
-														Επαναφορά
-													</button>
-												</form>
-
-												<PurgeConfirmButton
-													id={item.id}
-													name={item.label || "(χωρίς όνομα)"}
-													action={purgeDeletedAction}
-												/>
-											</td>
-										</tr>
-									))}
-								</tbody>
-							</table>
-						</div>
-					)}
-
-					{!error && pager.total > 0 && (
-						<div className="backup-bulk">
-							<PurgeConfirmButton
-								action={restoreAllDeletedAction}
-								all={pager.total}
-								label={`Επαναφορά όλων (${pager.total})`}
-								restore
-							/>
-
-							<PurgeConfirmButton
-								action={purgeAllDeletedAction}
-								all={pager.total}
-								label={`Οριστική διαγραφή όλων (${pager.total})`}
-							/>
-						</div>
+						<DeletedItems
+							items={pager.items.map((item) => ({
+								id: String(item.id),
+								name: nameOrUntitled(item.label, item.kind === "tags" ? UNNAMED : undefined),
+								kindLabel: TRASH_KIND_LABEL[item.kind as TrashKind],
+								deletedAt: formatDateTime(item.created_at),
+							}))}
+							total={pager.total}
+							restoreAction={restoreDeletedAction}
+							restoreSelectedAction={restoreSelectedDeletedAction}
+							restoreAllAction={restoreAllDeletedAction}
+							purgeAction={purgeDeletedAction}
+							purgeSelectedAction={purgeSelectedDeletedAction}
+							purgeAllAction={purgeAllDeletedAction}
+						/>
 					)}
 
 					{!error && <Pagination {...pager} href={(n) => `/admin/backup?page=${n}`} />}
 				</div>
 
 				<div className="form-card backup-card">
-					<h2>Λήψη αντιγράφου</h2>
+					<h2>Λήψη αντιγράφου ασφαλείας</h2>
 					<p>
-						Αποθηκεύει άρθρα, ετικέτες, χάρτες και μπάνερ σε ένα αρχείο JSON. Οι φωτογραφίες δεν
-						περιλαμβάνονται: τα άρθρα κρατούν μόνο το link τους, οπότε μη σβήνεις εικόνες από τα
-						Πολυμέσα αν θες να γυρίσεις άρθρα που τις χρησιμοποιούν.
+						Κατεβάζεις ένα αρχείο JSON. Οι φωτογραφίες δεν περιλαμβάνονται: τα άρθρα κρατούν μόνο
+						το link τους, οπότε μη σβήνεις εικόνες από τα Πολυμέσα αν θες να γυρίσεις άρθρα που
+						τις χρησιμοποιούν.
 					</p>
 
-					<p className="backup-summary">
-						Κάθε βράδυ κατεβαίνει αυτόματα ένα πλήρες αντίγραφο και φυλάσσεται 90 ημέρες στο GitHub
-						(Actions &rarr; Daily backup &rarr; Artifacts). Το ίδιο αρχείο φορτώνεται παρακάτω στην
-						Επαναφορά.
-					</p>
+					<div className="backup-options">
+						<div className="backup-option">
+							<h3>Βασικό αντίγραφο</h3>
+							<p>Το περιεχόμενο του site, όπως είναι τώρα:</p>
+							<ul>
+								<li>άρθρα και ετικέτες</li>
+								<li>χάρτες και μπάνερ</li>
+							</ul>
+							<a className="button" href="/admin/backup/download" download>
+								Λήψη βασικού αντιγράφου
+							</a>
+						</div>
 
-					<div className="backup-downloads">
-						<a className="button" href="/admin/backup/download" download>
-							Λήψη αντιγράφου
-						</a>
-
-						<a className="button secondary" href="/admin/backup/download?full=1" download>
-							Πλήρες αντίγραφο
-						</a>
+						<div className="backup-option">
+							<h3>Πλήρες αντίγραφο</h3>
+							<p>Όλα τα παραπάνω, και επιπλέον:</p>
+							<ul>
+								<li>τα αντίγραφα των διαγραμμένων στοιχείων</li>
+								<li>λίστα με τις φωτογραφίες που έχουν ανέβει</li>
+							</ul>
+							<a className="button secondary" href="/admin/backup/download?full=1" download>
+								Λήψη πλήρους αντιγράφου
+							</a>
+						</div>
 					</div>
 
 					<p className="backup-summary">
-						Το πλήρες προσθέτει τα αντίγραφα των διαγραμμένων και μια λίστα με τις φωτογραφίες που
-						έχουν ανέβει. Δεν περιέχει λογαριασμούς χρηστών, τα ίδια τα αρχεία των εικόνων, ούτε τη
-						δομή και τα δικαιώματα της βάσης (αυτά τα καλύπτουν τα αυτόματα backups του Supabase
-						και το supabase/schema.sql).
+						Κάθε βράδυ κατεβαίνει αυτόματα ένα πλήρες αντίγραφο και φυλάσσεται 90 ημέρες στο GitHub
+						(Actions &rarr; Daily backup &rarr; Artifacts). Κανένα αντίγραφο δεν περιέχει
+						λογαριασμούς χρηστών, τα ίδια τα αρχεία των εικόνων, ούτε τη δομή και τα δικαιώματα της
+						βάσης (αυτά τα καλύπτουν τα αυτόματα backups του Supabase και το supabase/schema.sql). Το
+						αρχείο που κατεβάζεις φορτώνεται παρακάτω στην Επαναφορά.
 					</p>
 				</div>
 

@@ -18,6 +18,9 @@ function formatDate(date: string | null) {
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://www.greeceweather.gr";
 
+// Saving a page here announces it to the phones after the response; give that time to finish.
+export const maxDuration = 60;
+
 export default async function EditBannerPage({ params }: { params: Promise<{ id: string }> }) {
 	const { id } = await params;
 

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { checkUrl, getPreview, hasNoPreview, type Preview } from "@/lib/link-preview";
+import { createThrottle, isSameOrigin, throttleKey } from "@/lib/request-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -29,25 +30,8 @@ function remember(key: string, preview: Preview | null) {
 	CACHE.set(key, { at: Date.now(), ttl: preview ? OK_TTL_MS : FAIL_TTL_MS, preview });
 }
 
-// Best-effort limit per server instance: 40 requests per minute per IP address.
-const hits = new Map<string, { count: number; resetAt: number }>();
-
-function throttled(key: string) {
-	const now = Date.now();
-
-	if (hits.size > 5000) hits.clear();
-
-	const entry = hits.get(key);
-
-	if (!entry || entry.resetAt < now) {
-		hits.set(key, { count: 1, resetAt: now + 60_000 });
-		return false;
-	}
-
-	entry.count += 1;
-
-	return entry.count > 40;
-}
+// 40 requests per minute per address (best effort, per server instance).
+const throttled = createThrottle(40);
 
 function reply(body: Record<string, unknown>, cacheSeconds: number) {
 	return NextResponse.json(body, {
@@ -59,17 +43,7 @@ function reply(body: Record<string, unknown>, cacheSeconds: number) {
 
 export async function GET(request: Request) {
 	// this is for the site's own pages: other sites may not use it as a free page reader
-	const origin = request.headers.get("origin");
-
-	if (origin) {
-		let sameSite = false;
-
-		try {
-			sameSite = new URL(origin).host === request.headers.get("host");
-		} catch {}
-
-		if (!sameSite) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-	}
+	if (!isSameOrigin(request)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
 	const site = request.headers.get("sec-fetch-site");
 
@@ -77,9 +51,7 @@ export async function GET(request: Request) {
 		return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 	}
 
-	const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-
-	if (throttled(ip)) return NextResponse.json({ error: "Too many requests" }, { status: 429 });
+	if (throttled(throttleKey(request))) return NextResponse.json({ error: "Too many requests" }, { status: 429 });
 
 	const value = new URL(request.url).searchParams.get("url") ?? "";
 	const url = value.length <= 2048 ? checkUrl(value) : null;

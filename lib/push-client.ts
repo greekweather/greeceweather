@@ -10,6 +10,8 @@ import { PUSH_TOPICS, type PushTopic, parseTopics } from "@/lib/push-topics";
 const PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
 const WAS_ON = "gw-push-was-on";
 const TOPICS_KEY = "gw-push-topics";
+const SYNCED_KEY = "gw-push-synced";
+const SYNC_EVERY_MS = 12 * 60 * 60 * 1000;
 
 export type PushState =
 	| "checking"
@@ -181,7 +183,10 @@ export async function saveTopics(next: PushTopic[]): Promise<boolean> {
 function remember(on: boolean) {
 	try {
 		if (on) localStorage.setItem(WAS_ON, "1");
-		else localStorage.removeItem(WAS_ON);
+		else {
+			localStorage.removeItem(WAS_ON);
+			localStorage.removeItem(SYNCED_KEY);
+		}
 	} catch {}
 }
 
@@ -191,6 +196,32 @@ export function wasOn(): boolean {
 	} catch {
 		return false;
 	}
+}
+
+// The server is told about this phone when notifications are turned on and then once in a while,
+// not on every page view: that kept hitting the request limit for phones that share a network.
+// The stamp changes when the phone or its choice of topics changes, so that is sent at once.
+function syncStamp(endpoint: string, topics: PushTopic[] | null) {
+	return `${endpoint.slice(-40)}|${(topics ?? []).join(",")}`;
+}
+
+function recentlySynced(stamp: string): boolean {
+	try {
+		const saved = JSON.parse(localStorage.getItem(SYNCED_KEY) ?? "null") as {
+			stamp?: string;
+			at?: number;
+		} | null;
+
+		return saved?.stamp === stamp && Date.now() - (saved.at ?? 0) < SYNC_EVERY_MS;
+	} catch {
+		return false;
+	}
+}
+
+function markSynced(stamp: string) {
+	try {
+		localStorage.setItem(SYNCED_KEY, JSON.stringify({ stamp, at: Date.now() }));
+	} catch {}
 }
 
 async function post(path: string, body: unknown) {
@@ -271,15 +302,36 @@ export async function refreshPush() {
 
 		if (subscription) {
 			const chosen = storedTopics();
-			const response = await post("/api/push/subscribe", {
-				...subscription.toJSON(),
-				...(chosen ? { topics: chosen } : {}),
-			}).catch(() => null);
+			const stamp = syncStamp(subscription.endpoint, chosen);
 
-			// keeps the server's copy up to date
-			if (response && !response.ok && response.status >= 400 && response.status < 500) {
-				setState("off", "Η συσκευή δεν καταχωρήθηκε στον server. Δοκίμασε ξανά.");
-				return;
+			if (!recentlySynced(stamp)) {
+				const response = await post("/api/push/subscribe", {
+					...subscription.toJSON(),
+					...(chosen ? { topics: chosen } : {}),
+				}).catch(() => null);
+
+				// 429 only means "too many from this network": the phone is fine and the check
+				// repeats on a later visit. Any other refusal is shown WITH its code, so it can be
+				// found in the Vercel log (search for the event name, e.g. push.subscribe.invalid).
+				if (
+					response &&
+					!response.ok &&
+					response.status >= 400 &&
+					response.status < 500 &&
+					response.status !== 429
+				) {
+					const data = (await response.json().catch(() => ({}))) as { reason?: string };
+
+					setState(
+						"off",
+						`Η συσκευή δεν καταχωρήθηκε στον server (${response.status}${
+							data.reason ? `: ${data.reason}` : ""
+						}). Δοκίμασε ξανά.`,
+					);
+					return;
+				}
+
+				if (response?.ok) markSynced(stamp);
 			}
 
 			remember(true);
@@ -328,6 +380,12 @@ function serverReason(status: number, reason?: string) {
 
 	if (reason === "save-failed") return "Ο server δεν μπόρεσε να αποθηκεύσει τη συσκευή";
 
+	if (reason === "invalid") return "η συσκευή έστειλε στοιχεία που δεν έγιναν δεκτά (400)";
+
+	if (reason === "cross-origin") return "το site άνοιξε από διαφορετική διεύθυνση (403)";
+
+	if (reason === "throttled") return "πολλά αιτήματα από το ίδιο δίκτυο, δοκίμασε σε λίγο (429)";
+
 	return `ο server απάντησε ${status}`;
 }
 
@@ -367,6 +425,7 @@ export async function enablePush() {
 			throw new Error(serverReason(response.status, data.reason));
 		}
 
+		markSynced(syncStamp(subscription.endpoint, chosen));
 		remember(true);
 		setState("on");
 		announceEnabled();

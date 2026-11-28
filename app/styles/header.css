@@ -339,6 +339,15 @@
 	}
 }
 
+/* While the notification settings (or the guide) are open, a message such as the test
+   notification would sit behind them. It moves to the top and above them, so it can be seen
+   without covering the buttons at the bottom of the panel. */
+body:has(.push-guide-overlay) .push-toasts {
+	top: calc(12px + env(safe-area-inset-top));
+	bottom: auto;
+	z-index: 1100;
+}
+
 /* Which notifications this device gets (components/NotificationSettings.tsx). */
 .push-switches {
 	display: grid;

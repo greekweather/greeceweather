@@ -8,6 +8,9 @@ export const dynamic = "force-dynamic";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+// Saving a page here announces it to the phones after the response; give that time to finish.
+export const maxDuration = 60;
+
 export default async function NewOutlookPage({
 	searchParams,
 }: {

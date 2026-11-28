@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/EmptyState";
 import { PostCard } from "@/components/PostCard";
 import { PostsFilter } from "@/components/PostsFilter";
 import { getPublishedPosts } from "@/lib/posts";
@@ -33,7 +34,7 @@ export default async function PostsPage() {
 							</div>
 						))}
 					</div>
-					{!posts.length && <p>Δεν υπάρχουν ακόμη άρθρα.</p>}
+					{!posts.length && <EmptyState>Δεν υπάρχουν ακόμη άρθρα</EmptyState>}
 				</div>
 			</section>
 		</>

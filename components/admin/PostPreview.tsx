@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Markdown } from "@/components/Markdown";
 import { formatDate } from "@/components/PostCard";
+import { nameOrUntitled } from "@/lib/names";
 
 type PreviewProps = {
 	title: string;
@@ -73,7 +74,7 @@ export function PostPreview({
 
 							<div className="post-card-body">
 								<div className="post-meta">{formatDate(new Date().toISOString())}</div>
-								<h3>{title || "(χωρίς τίτλο)"}</h3>
+								<h3>{nameOrUntitled(title)}</h3>
 								<p>{description}</p>
 
 								<div className="post-card-footer">
@@ -97,7 +98,7 @@ export function PostPreview({
 				<article className="article post-preview-article">
 					<div className="container article-container">
 						<header className="article-header">
-							<h1>{title || "(χωρίς τίτλο)"}</h1>
+							<h1>{nameOrUntitled(title)}</h1>
 							{description && <p className="article-lead">{description}</p>}
 						</header>
 

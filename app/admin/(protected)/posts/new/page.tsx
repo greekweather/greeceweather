@@ -2,6 +2,9 @@ import { createPostAction } from "@/app/actions";
 import { PostForm } from "@/components/admin/PostForm";
 import { createClient } from "@/lib/supabase/server";
 
+// Saving a page here announces it to the phones after the response; give that time to finish.
+export const maxDuration = 60;
+
 export default async function NewPostPage() {
 	const supabase = await createClient();
 

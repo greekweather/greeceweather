@@ -80,9 +80,45 @@ export async function restoreDeletedAction(formData: FormData) {
 	redirect("/admin/backup?restored=1");
 }
 
-// Puts back EVERY safety copy, oldest first (so a tag comes back before the article that uses
-// it). A copy that cannot come back because its slug is taken is skipped and stays in the list;
-// the others carry on. Any other error stops the run and says how far it got.
+// Puts the given copies back in the order they are given (oldest first, so a tag comes back
+// before the article that uses it). A copy that cannot come back because its slug is taken is
+// skipped and stays in the list; the others carry on. Any other error stops the run and says
+// how far it got.
+async function restoreMany(supabase: Supabase, items: { id: string; data: unknown }[]) {
+	let restored = 0;
+	let skipped = 0;
+
+	for (const item of items) {
+		const outcome = await restoreOne(supabase, item.id, item.data);
+
+		if (outcome.ok) {
+			restored += 1;
+		} else if (outcome.conflict) {
+			skipped += 1;
+		} else {
+			refreshEverything();
+
+			throw new Error(`Επανήλθαν ${restored} από ${items.length}. ${outcome.message}`);
+		}
+	}
+
+	refreshEverything();
+	redirect(`/admin/backup?restored=${restored}&skipped=${skipped}`);
+}
+
+// The ids of the ticked copies, from the form. Anything that does not look like an id is dropped.
+function tickedIds(formData: FormData): string[] {
+	const ids = formData
+		.getAll("ids")
+		.map(String)
+		.filter((id) => /^[A-Za-z0-9_-]{1,64}$/.test(id));
+
+	if (ids.length === 0) throw new Error("Δεν επιλέχθηκε κανένα αντίγραφο.");
+
+	return [...new Set(ids)].slice(0, 500);
+}
+
+// Puts back EVERY safety copy, oldest first.
 export async function restoreAllDeletedAction() {
 	await requireAdmin();
 
@@ -94,25 +130,38 @@ export async function restoreAllDeletedAction() {
 
 	if (error) throw new Error(error.message);
 
-	let restored = 0;
-	let skipped = 0;
+	return restoreMany(supabase, items ?? []);
+}
 
-	for (const item of items ?? []) {
-		const outcome = await restoreOne(supabase, item.id, item.data);
+// Puts back the copies that were ticked, oldest first.
+export async function restoreSelectedDeletedAction(formData: FormData) {
+	await requireAdmin();
 
-		if (outcome.ok) {
-			restored += 1;
-		} else if (outcome.conflict) {
-			skipped += 1;
-		} else {
-			refreshEverything();
+	const ids = tickedIds(formData);
+	const supabase = await createClient();
+	const { data: items, error } = await supabase
+		.from("deleted_items")
+		.select("id,data")
+		.in("id", ids)
+		.order("created_at", { ascending: true });
 
-			throw new Error(`Επανήλθαν ${restored} από ${items?.length ?? 0}. ${outcome.message}`);
-		}
-	}
+	if (error) throw new Error(error.message);
 
-	refreshEverything();
-	redirect(`/admin/backup?restored=${restored}&skipped=${skipped}`);
+	return restoreMany(supabase, items ?? []);
+}
+
+// Removes the copies that were ticked for good.
+export async function purgeSelectedDeletedAction(formData: FormData) {
+	await requireAdmin();
+
+	const ids = tickedIds(formData);
+	const supabase = await createClient();
+	const { error } = await supabase.from("deleted_items").delete().in("id", ids);
+
+	if (error) throw new Error(error.message);
+
+	revalidatePath("/admin/backup");
+	redirect("/admin/backup");
 }
 
 // Removes EVERY safety copy for good.

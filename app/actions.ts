@@ -9,6 +9,7 @@ import { athensLocalToUTC } from "@/lib/date";
 import { log, safeError } from "@/lib/log";
 import { sendPendingNotifications } from "@/lib/push-notify";
 import { readPushOption } from "@/lib/push-option";
+import { followSlugChange } from "@/lib/slug-change";
 import { createClient } from "@/lib/supabase/server";
 import { saveBeforeDelete } from "@/lib/trash";
 import { postInputSchema } from "@/lib/validation";
@@ -221,6 +222,16 @@ export async function updatePostAction(formData: FormData) {
 		if (insertTagsError) {
 			throw new Error(insertTagsError.message);
 		}
+	}
+
+	// A new slug: the old address redirects to the new one, and the links to it in the banners
+	// and in other articles are updated.
+	if (input.slug && input.slug !== existingPost.slug) {
+		const { slugs } = await followSlugChange(supabase, id, existingPost.slug, input.slug);
+
+		for (const slug of slugs) revalidatePath(`/posts/${slug}`);
+
+		revalidatePath("/admin/banner");
 	}
 
 	revalidatePath("/");

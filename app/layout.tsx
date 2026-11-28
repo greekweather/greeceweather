@@ -94,6 +94,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
 								<Link href="/">Αρχική</Link>
 								<Link href="/posts">Άρθρα</Link>
 								<Link href="/outlooks">Χάρτες</Link>
+								<Link href="/tools">Εργαλεία</Link>
 							</nav>
 							<AdminLink />
 							<PushToggle variant="bell" />

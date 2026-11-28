@@ -11,6 +11,7 @@ const PUBLIC_TABS: Tab[] = [
 	{ href: "/", label: "Αρχική", icon: "home", exact: true },
 	{ href: "/posts", label: "Άρθρα", icon: "articles" },
 	{ href: "/outlooks", label: "Χάρτες", icon: "maps" },
+	{ href: "/tools", label: "Εργαλεία", icon: "tools" },
 ];
 
 // Bottom tab bar for phones (public site). The admin pages have their own bar.

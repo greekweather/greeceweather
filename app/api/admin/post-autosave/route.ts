@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { isAdminSession } from "@/lib/auth";
+import { isSameOrigin } from "@/lib/request-guard";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -26,9 +27,7 @@ function draftSlug() {
 // Saves a work in progress as an UNPUBLISHED post, so a closed tab or a tap on "back"
 // does not lose it. It never touches a published post and never publishes anything.
 export async function POST(request: Request) {
-	const origin = request.headers.get("origin");
-
-	if (origin && new URL(origin).host !== request.headers.get("host")) {
+	if (!isSameOrigin(request)) {
 		return NextResponse.json({ error: "forbidden" }, { status: 403, headers });
 	}
 

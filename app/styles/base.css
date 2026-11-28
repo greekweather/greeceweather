@@ -163,3 +163,25 @@ a {
 		font-size: 1.6rem;
 	}
 }
+
+/* The box shown instead of a list with nothing in it (components/EmptyState.tsx). */
+.empty-state {
+	display: grid;
+	justify-items: center;
+	gap: 6px;
+	padding: 36px 20px;
+	border: 1px dashed var(--border);
+	border-radius: var(--radius);
+	background: var(--surface);
+	color: var(--muted);
+	text-align: center;
+}
+
+.empty-state p {
+	margin: 0;
+}
+
+.empty-state strong {
+	color: var(--text);
+	font-weight: 600;
+}

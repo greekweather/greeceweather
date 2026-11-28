@@ -2186,3 +2186,159 @@ body:has(.admin-shell) .weather-banner {
 	gap: 10px;
 	margin-top: 14px;
 }
+
+/* Recent deletions: tick, restore, delete (components/admin/DeletedItems.tsx). */
+.trash-toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px 16px;
+	margin: 0 0 12px;
+}
+
+.trash-select-all,
+.trash-name {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	cursor: pointer;
+}
+
+.trash-select-all input,
+.trash-name input {
+	flex: none;
+	width: 18px;
+	height: 18px;
+	accent-color: var(--accent);
+}
+
+.trash-selected-count {
+	color: var(--muted);
+	font-size: 0.9rem;
+}
+
+.admin-table tr.is-selected td {
+	background: var(--bg-deep);
+}
+
+/* The two buttons of a row: always restore first, then delete, the same size. */
+.trash-actions {
+	display: flex;
+	gap: 8px;
+	justify-content: flex-end;
+}
+
+.trash-actions form {
+	display: contents;
+}
+
+.trash-actions .button {
+	min-width: 150px;
+	justify-content: center;
+	text-align: center;
+}
+
+.trash-bulk {
+	display: grid;
+	gap: 14px;
+	margin-top: 16px;
+}
+
+.trash-bulk-group {
+	display: grid;
+	gap: 8px;
+}
+
+.trash-bulk-label {
+	color: var(--muted);
+	font-size: 0.82rem;
+	font-weight: 700;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+}
+
+.trash-bulk-buttons {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 10px;
+}
+
+.trash-bulk-buttons .button {
+	justify-content: center;
+	width: 100%;
+	min-height: 44px;
+	padding: 8px 12px;
+	line-height: 1.25;
+	text-align: center;
+}
+
+.trash-bulk-buttons .button:disabled {
+	opacity: 0.5;
+	cursor: not-allowed;
+}
+
+@media (max-width: 700px) {
+	.trash-actions {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+	}
+
+	.trash-actions .button {
+		width: 100%;
+		min-width: 0;
+		min-height: 44px;
+	}
+}
+
+@media (max-width: 480px) {
+	.trash-bulk-buttons {
+		grid-template-columns: 1fr;
+	}
+}
+
+/* Downloading a backup: the two kinds side by side, each saying what it holds. */
+.backup-options {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 14px;
+	margin: 14px 0;
+}
+
+.backup-option {
+	display: grid;
+	gap: 8px;
+	align-content: start;
+	padding: 16px;
+	border: 1px solid var(--border);
+	border-radius: var(--radius-sm);
+	background: var(--surface);
+}
+
+.backup-option h3 {
+	margin: 0;
+	font-size: 1rem;
+}
+
+.backup-option p,
+.backup-option ul {
+	margin: 0;
+	color: var(--muted);
+	font-size: 0.92rem;
+}
+
+.backup-option ul {
+	padding-left: 18px;
+}
+
+.backup-option .button {
+	justify-content: center;
+	margin-top: 6px;
+	text-align: center;
+}
+
+@media (max-width: 700px) {
+	.backup-options {
+		grid-template-columns: 1fr;
+	}
+}

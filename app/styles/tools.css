@@ -1,0 +1,243 @@
+/* Tools (app/tools, components/tools). */
+.tool-cards {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+	gap: 20px;
+}
+
+.tool-card {
+	display: grid;
+	gap: 8px;
+	align-content: start;
+	padding: 20px;
+	border: 1px solid var(--border);
+	border-radius: var(--radius);
+	background: var(--surface);
+	box-shadow: var(--shadow-soft);
+	color: inherit;
+	text-decoration: none;
+}
+
+.tool-card h2,
+.tool-card p {
+	margin: 0;
+}
+
+.tool-card p {
+	color: var(--muted);
+}
+
+.tool-layout {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(280px, 380px);
+	gap: 24px;
+	align-items: start;
+}
+
+/* The result is shown first on a phone, and stays in view beside the form on a computer. */
+.tool-result {
+	grid-column: 2;
+	grid-row: 1;
+	position: sticky;
+	top: 88px;
+	display: grid;
+	gap: 12px;
+	padding: 20px;
+	border: 1px solid var(--border);
+	border-radius: var(--radius);
+	background: var(--surface);
+	box-shadow: var(--shadow-soft);
+}
+
+.tool-result h2 {
+	margin: 0;
+	font-size: 1.1rem;
+}
+
+.tool-form {
+	grid-column: 1;
+	grid-row: 1;
+	display: grid;
+	gap: 16px;
+}
+
+.tool-group {
+	display: grid;
+	gap: 8px;
+	margin: 0;
+	padding: 16px;
+	border: 1px solid var(--border);
+	border-radius: var(--radius);
+	background: var(--surface);
+	min-width: 0;
+}
+
+.tool-group legend {
+	padding: 0 6px;
+	font-weight: 700;
+}
+
+.tool-muted {
+	margin: 0;
+	color: var(--muted);
+	font-size: 0.92rem;
+}
+
+.tool-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+	gap: 12px;
+}
+
+.tool-field {
+	display: grid;
+	gap: 4px;
+	font-size: 0.9rem;
+	min-width: 0;
+}
+
+.tool-field > span:first-child {
+	color: var(--muted);
+}
+
+.tool-input {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+}
+
+.tool-input input {
+	flex: 1;
+	min-width: 0;
+}
+
+.tool-input small {
+	flex: none;
+	color: var(--muted);
+	white-space: nowrap;
+}
+
+.tool-input select {
+	flex: none;
+	width: auto;
+}
+
+.tool-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+}
+
+.tool-answer {
+	margin: 0;
+	font-size: 1.5rem;
+	line-height: 1.25;
+}
+
+.tool-answer strong {
+	color: var(--accent);
+}
+
+.tool-range {
+	margin: 0;
+	color: var(--muted);
+}
+
+.tool-confidence {
+	margin: 0;
+	padding: 10px 12px;
+	border-radius: var(--radius-sm);
+	background: var(--bg-deep);
+	font-size: 0.92rem;
+}
+
+.tool-confidence.low {
+	border-left: 4px solid var(--signal);
+}
+
+.tool-facts {
+	display: grid;
+	gap: 6px;
+	margin: 0;
+}
+
+.tool-facts div {
+	display: flex;
+	justify-content: space-between;
+	gap: 12px;
+}
+
+.tool-facts dt {
+	color: var(--muted);
+}
+
+.tool-facts dd {
+	margin: 0;
+	font-weight: 700;
+}
+
+.tool-block h3 {
+	margin: 0 0 6px;
+	font-size: 0.95rem;
+}
+
+.tool-block ul,
+.tool-notes,
+.tool-errors {
+	display: grid;
+	gap: 8px;
+	margin: 0;
+	padding-left: 18px;
+	font-size: 0.9rem;
+}
+
+.tool-block li span {
+	display: block;
+	color: var(--muted);
+}
+
+.tool-notes {
+	color: var(--muted);
+}
+
+.tool-about {
+	margin-top: 24px;
+	padding: 16px;
+	border: 1px solid var(--border);
+	border-radius: var(--radius);
+	background: var(--surface);
+}
+
+.tool-about summary {
+	cursor: pointer;
+	font-weight: 700;
+}
+
+.tool-about p {
+	color: var(--muted);
+}
+
+@media (max-width: 860px) {
+	.tool-layout {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.tool-result,
+	.tool-form {
+		grid-column: 1;
+	}
+
+	.tool-result {
+		position: static;
+	}
+
+	.tool-form {
+		grid-row: 2;
+	}
+
+	/* two short fields side by side on a phone */
+	.tool-grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}

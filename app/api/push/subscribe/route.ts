@@ -1,16 +1,18 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { hostOf, log, requestFields, safeError } from "@/lib/log";
+import { describeEndpoint, guardPushRequest } from "@/lib/push-guard";
 import { PUSH_TOPICS, parseTopics } from "@/lib/push-topics";
+import { createThrottle } from "@/lib/request-guard";
 import { createServiceClient } from "@/lib/supabase/service";
-import { isPushEndpoint } from "@/lib/webpush";
+import { isPushEndpoint, MAX_ENDPOINT_LENGTH } from "@/lib/webpush";
 
 export const dynamic = "force-dynamic";
 
 const byteLength = (value: string) => Buffer.from(value, "base64url").length;
 
 const schema = z.object({
-	endpoint: z.string().max(600).refine(isPushEndpoint),
+	endpoint: z.string().max(MAX_ENDPOINT_LENGTH).refine(isPushEndpoint),
 	keys: z.object({
 		p256dh: z
 			.string()
@@ -26,70 +28,31 @@ const schema = z.object({
 	topics: z.array(z.enum(PUSH_TOPICS)).max(PUSH_TOPICS.length).optional(),
 });
 
-// Best-effort throttle per server instance: 20 requests per minute per IP address.
-const hits = new Map<string, { count: number; resetAt: number }>();
-
-function throttled(key: string) {
-	const now = Date.now();
-
-	if (hits.size > 5000) hits.clear();
-
-	const entry = hits.get(key);
-
-	if (!entry || entry.resetAt < now) {
-		hits.set(key, { count: 1, resetAt: now + 60_000 });
-		return false;
-	}
-
-	entry.count += 1;
-
-	return entry.count > 20;
-}
+// 120 a minute per address: every open page checks in now and then, and many phones share one
+// address on a mobile network.
+const throttled = createThrottle(120);
 
 // A phone that turned notifications on sends its subscription here. Anyone can subscribe
 // (it is a public site), so the address must be a real browser push service and the keys
 // must have the right size; nothing else is stored.
 export async function POST(request: Request) {
-	if (request.headers.get("content-type")?.startsWith("application/json") !== true) {
-		return NextResponse.json({ error: "Unsupported media type" }, { status: 415 });
-	}
+	const refusal = guardPushRequest(request, "push.subscribe", throttled);
 
-	const origin = request.headers.get("origin");
+	if (refusal) return refusal;
 
-	if (origin) {
-		let sameSite = false;
-
-		try {
-			sameSite = new URL(origin).host === request.headers.get("host");
-		} catch {}
-
-		if (!sameSite) {
-			log.warn("push.subscribe.cross_origin", {
-				...requestFields(request),
-				origin: hostOf(origin),
-			});
-
-			return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-		}
-	}
-
-	const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-
-	if (throttled(ip)) {
-		log.warn("push.subscribe.throttled", requestFields(request));
-
-		return NextResponse.json({ error: "Too many requests" }, { status: 429 });
-	}
-
-	const parsed = schema.safeParse(await request.json().catch(() => null));
+	const body = await request.json().catch(() => null);
+	const parsed = schema.safeParse(body);
 
 	if (!parsed.success) {
+		const fields = parsed.error.issues.map((issue) => issue.path.join("."));
+
 		log.warn("push.subscribe.invalid", {
 			...requestFields(request),
-			fields: parsed.error.issues.map((issue) => issue.path.join(".")),
+			...describeEndpoint(body),
+			fields,
 		});
 
-		return NextResponse.json({ error: "Invalid subscription" }, { status: 400 });
+		return NextResponse.json({ error: "Invalid subscription", reason: "invalid", fields }, { status: 400 });
 	}
 
 	let supabase: ReturnType<typeof createServiceClient>;

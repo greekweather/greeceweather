@@ -181,7 +181,9 @@ export async function sendPush(
 					"Content-Encoding": "aes128gcm",
 					"Content-Type": "application/octet-stream",
 					TTL: String(options.urgent ? 6 * 3600 : 24 * 3600),
-					Urgency: options.urgent ? "high" : "normal",
+					// "normal" lets the phone hold a message back until it wakes up (battery saver), which
+					// is why articles arrived late. Weather news is time-sensitive, so it is always "high".
+					Urgency: "high",
 				},
 				body: new Uint8Array(body),
 				signal: AbortSignal.timeout(10_000),
@@ -233,6 +235,10 @@ export async function sendPush(
 		return "failed";
 	}
 }
+
+// The longest address a push service may give a phone. Some (Windows, Firefox) are several
+// hundred characters long, so the limit is generous.
+export const MAX_ENDPOINT_LENGTH = 2048;
 
 // Only the push services of the browsers are accepted as an endpoint: otherwise anyone could
 // make this server send requests to any address.

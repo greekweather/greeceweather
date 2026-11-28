@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useState } from "react";
 
 import { useDuplicatePrompt } from "@/components/admin/DuplicatePrompt";
+import { EmptyState } from "@/components/EmptyState";
 import { findVisualDuplicate, indexUploaded } from "@/lib/image-hash";
 import { renameImage } from "@/lib/image-rename";
 import { uploadKeepingName } from "@/lib/image-upload";
@@ -311,13 +312,11 @@ export function MediaLibrary({
 			</form>
 
 			{files.length === 0 ? (
-				<div className="form-card">
-					<p>
-						{query
-							? `Καμία εικόνα με όνομα «${query}».`
-							: "Δεν υπάρχουν εικόνες στο Media Library."}
-					</p>
-				</div>
+				<EmptyState>
+					{query
+						? `Καμία εικόνα με όνομα «${query}»`
+						: "Δεν υπάρχουν εικόνες στο Media Library"}
+				</EmptyState>
 			) : (
 				<div className="media-grid">
 					{files.map((file) => (

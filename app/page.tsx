@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { EmptyState } from "@/components/EmptyState";
 import { JsonLd } from "@/components/JsonLd";
 import { formatDate, PostCard } from "@/components/PostCard";
 import { getPublishedPosts } from "@/lib/posts";
@@ -144,7 +145,7 @@ export default async function HomePage() {
 							)}
 						</>
 					) : (
-						<p>Δεν υπάρχουν ακόμη άρθρα.</p>
+						<EmptyState>Δεν υπάρχουν ακόμη άρθρα</EmptyState>
 					)}
 				</div>
 			</section>
