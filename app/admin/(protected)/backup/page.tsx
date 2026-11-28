@@ -53,17 +53,13 @@ export default async function BackupPage({
 			<section className="admin-section">
 				{restored && Number(restored) > 0 && (
 					<p className="backup-notice">
-						{Number(restored) > 1
-							? `Επανήλθαν ${restored} στοιχεία.`
-							: "Το στοιχείο επανήλθε."}
+						{Number(restored) > 1 ? `Επανήλθαν ${restored} στοιχεία.` : "Το στοιχείο επανήλθε."}
 					</p>
 				)}
 
 				{skipped && Number(skipped) > 0 && (
 					<p className="form-warning" role="alert">
-						{Number(skipped) > 1
-							? `Παραλείφθηκαν ${skipped} στοιχεία`
-							: "Παραλείφθηκε 1 στοιχείο"}
+						{Number(skipped) > 1 ? `Παραλείφθηκαν ${skipped} στοιχεία` : "Παραλείφθηκε 1 στοιχείο"}
 						: υπάρχει ήδη κάτι με το ίδιο slug. Μένουν στη λίστα· άλλαξε ή σβήσε το υπάρχον και
 						δοκίμασε ξανά.
 					</p>
@@ -110,8 +106,8 @@ export default async function BackupPage({
 					<h2>Λήψη αντιγράφου ασφαλείας</h2>
 					<p>
 						Κατεβάζεις ένα αρχείο JSON. Οι φωτογραφίες δεν περιλαμβάνονται: τα άρθρα κρατούν μόνο
-						το link τους, οπότε μη σβήνεις εικόνες από τα Πολυμέσα αν θες να γυρίσεις άρθρα που
-						τις χρησιμοποιούν.
+						το link τους, οπότε μη σβήνεις εικόνες από τα Πολυμέσα αν θες να γυρίσεις άρθρα που τις
+						χρησιμοποιούν.
 					</p>
 
 					<div className="backup-options">
@@ -144,8 +140,8 @@ export default async function BackupPage({
 						Κάθε βράδυ κατεβαίνει αυτόματα ένα πλήρες αντίγραφο και φυλάσσεται 90 ημέρες στο GitHub
 						(Actions &rarr; Daily backup &rarr; Artifacts). Κανένα αντίγραφο δεν περιέχει
 						λογαριασμούς χρηστών, τα ίδια τα αρχεία των εικόνων, ούτε τη δομή και τα δικαιώματα της
-						βάσης (αυτά τα καλύπτουν τα αυτόματα backups του Supabase και το supabase/schema.sql). Το
-						αρχείο που κατεβάζεις φορτώνεται παρακάτω στην Επαναφορά.
+						βάσης (αυτά τα καλύπτουν τα αυτόματα backups του Supabase και το supabase/schema.sql).
+						Το αρχείο που κατεβάζεις φορτώνεται παρακάτω στην Επαναφορά.
 					</p>
 				</div>
 

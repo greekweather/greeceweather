@@ -199,7 +199,9 @@ export default async function AdminPostsPage({
 				</div>
 
 				{!filtered.length ? (
-					<EmptyState>{view === "draft" ? "Δεν υπάρχουν πρόχειρα" : "Δεν υπάρχουν άρθρα"}</EmptyState>
+					<EmptyState>
+						{view === "draft" ? "Δεν υπάρχουν πρόχειρα" : "Δεν υπάρχουν άρθρα"}
+					</EmptyState>
 				) : (
 					<div className="form-card admin-table-wrap">
 						<table className="admin-table">
@@ -217,7 +219,9 @@ export default async function AdminPostsPage({
 									<tr key={post.id}>
 										<td>
 											<strong>
-												{post.title || <span className="empty-value">Το άρθρο δεν έχει τίτλο</span>}
+												{post.title || (
+													<span className="empty-value">Το άρθρο δεν έχει τίτλο</span>
+												)}
 											</strong>
 											<br />
 											<small>{post.slug}</small>

@@ -56,9 +56,7 @@ export function PurgeConfirmButton({
 							aria-labelledby="purge-confirm-title"
 						>
 							<h2 id="purge-confirm-title">
-								{restore
-									? `ΕΠΑΝΑΦΟΡΑ ${scope.toUpperCase()}`
-									: "ΟΡΙΣΤΙΚΗ ΔΙΑΓΡΑΦΗ"}
+								{restore ? `ΕΠΑΝΑΦΟΡΑ ${scope.toUpperCase()}` : "ΟΡΙΣΤΙΚΗ ΔΙΑΓΡΑΦΗ"}
 							</h2>
 
 							{restore ? (
@@ -67,8 +65,8 @@ export function PurgeConfirmButton({
 									<strong className="delete-confirm-name">
 										{count(many ?? 0, "στοιχείο", "στοιχεία")}
 									</strong>{" "}
-									με τη σειρά, από το παλαιότερο. Όσα έχουν slug που υπάρχει ήδη θα
-									παραλειφθούν και θα μείνουν στη λίστα.
+									με τη σειρά, από το παλαιότερο. Όσα έχουν slug που υπάρχει ήδη θα παραλειφθούν
+									και θα μείνουν στη λίστα.
 								</p>
 							) : many !== undefined ? (
 								<p>
@@ -81,14 +79,14 @@ export function PurgeConfirmButton({
 							) : (
 								<p>
 									Είσαι σίγουρος ότι θέλεις να σβήσεις για πάντα το αντίγραφο{" "}
-									<strong className="delete-confirm-name">«{nameOrUntitled(name)}»</strong>;
+									<strong className="delete-confirm-name">«{nameOrUntitled(name)}»</strong>
 								</p>
 							)}
 
 							{!restore && (
 								<p className="delete-confirm-warning">
-									ΔΕΝ ΥΠΑΡΧΕΙ ΕΠΙΣΤΡΟΦΗ. Μετά από αυτό δεν θα μπορείς να επαναφέρεις το στοιχείο από
-									πουθενά, εκτός αν έχεις κατεβάσει το ίδιο αντίγραφο σε αρχείο.
+									ΔΕΝ ΥΠΑΡΧΕΙ ΕΠΙΣΤΡΟΦΗ. Μετά από αυτό δεν θα μπορείς να επαναφέρεις το στοιχείο
+									από πουθενά, εκτός αν έχεις κατεβάσει το ίδιο αντίγραφο σε αρχείο.
 								</p>
 							)}
 

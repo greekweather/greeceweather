@@ -29,7 +29,10 @@ export async function POST(request: Request) {
 	if (!parsed.success) {
 		log.warn("push.test.invalid", { ...requestFields(request), ...describeEndpoint(body) });
 
-		return NextResponse.json({ error: "Invalid subscription", reason: "invalid" }, { status: 400 });
+		return NextResponse.json(
+			{ error: "Invalid subscription", reason: "invalid" },
+			{ status: 400 },
+		);
 	}
 
 	if (!vapidKeys()) {

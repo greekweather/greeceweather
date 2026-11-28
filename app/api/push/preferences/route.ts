@@ -47,7 +47,10 @@ export async function POST(request: Request) {
 
 		if (!data || data.length === 0) {
 			// not saved on the server: the phone has to subscribe again
-			return NextResponse.json({ error: "Unknown subscription", reason: "unknown" }, { status: 404 });
+			return NextResponse.json(
+				{ error: "Unknown subscription", reason: "unknown" },
+				{ status: 404 },
+			);
 		}
 	} catch (error) {
 		log.error("push.preferences.failed", { ...requestFields(request), error: safeError(error) });

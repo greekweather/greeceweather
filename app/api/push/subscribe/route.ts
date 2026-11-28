@@ -52,7 +52,10 @@ export async function POST(request: Request) {
 			fields,
 		});
 
-		return NextResponse.json({ error: "Invalid subscription", reason: "invalid", fields }, { status: 400 });
+		return NextResponse.json(
+			{ error: "Invalid subscription", reason: "invalid", fields },
+			{ status: 400 },
+		);
 	}
 
 	let supabase: ReturnType<typeof createServiceClient>;

@@ -313,9 +313,7 @@ export function MediaLibrary({
 
 			{files.length === 0 ? (
 				<EmptyState>
-					{query
-						? `Καμία εικόνα με όνομα «${query}»`
-						: "Δεν υπάρχουν εικόνες στο Media Library"}
+					{query ? `Καμία εικόνα με όνομα «${query}»` : "Δεν υπάρχουν εικόνες στο Media Library"}
 				</EmptyState>
 			) : (
 				<div className="media-grid">

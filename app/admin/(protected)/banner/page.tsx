@@ -87,7 +87,8 @@ export default async function AdminBannerPage({
 												<strong>Μπάνερ καιρού</strong>
 												<br />
 												<small>
-													{enabledItems} {enabledItems === 1 ? "ενεργό στοιχείο" : "ενεργά στοιχεία"}
+													{enabledItems}{" "}
+													{enabledItems === 1 ? "ενεργό στοιχείο" : "ενεργά στοιχεία"}
 												</small>
 											</td>
 

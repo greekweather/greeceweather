@@ -1,21 +1,43 @@
 /* Tools (app/tools, components/tools). */
+
+/* ---- the list of tools ---------------------------------------------------------------- */
 .tool-cards {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
 	gap: 20px;
 }
 
 .tool-card {
 	display: grid;
-	gap: 8px;
+	grid-template-columns: auto minmax(0, 1fr);
+	gap: 6px 22px;
 	align-content: start;
-	padding: 20px;
+	padding: 28px;
 	border: 1px solid var(--border);
 	border-radius: var(--radius);
 	background: var(--surface);
 	box-shadow: var(--shadow-soft);
 	color: inherit;
 	text-decoration: none;
+	transition:
+		transform 0.15s ease,
+		border-color 0.15s ease;
+}
+
+.tool-card:hover {
+	border-color: var(--accent);
+	transform: translateY(-2px);
+}
+
+.tool-card-icon {
+	display: grid;
+	grid-row: span 4;
+	place-items: center;
+	width: 68px;
+	height: 68px;
+	border-radius: 20px;
+	background: color-mix(in srgb, var(--accent) 12%, transparent);
+	color: var(--accent);
 }
 
 .tool-card h2,
@@ -23,25 +45,69 @@
 	margin: 0;
 }
 
+.tool-card h2 {
+	font-size: 1.4rem;
+}
+
 .tool-card p {
 	color: var(--muted);
 }
 
+.tool-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin: 8px 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.tool-chips li {
+	padding: 4px 11px;
+	border: 1px solid var(--border);
+	border-radius: 999px;
+	background: var(--bg-deep);
+	color: var(--muted);
+	font-size: 0.82rem;
+}
+
+.tool-card .button {
+	justify-self: start;
+	margin-top: 12px;
+}
+
+.tool-title {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+}
+
+.tool-title svg {
+	flex: none;
+	color: var(--accent);
+}
+
+/* ---- a tool: the form and its result -------------------------------------------------- */
 .tool-layout {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) minmax(280px, 380px);
-	gap: 24px;
+	grid-template-columns: minmax(0, 1fr) minmax(300px, 400px);
+	gap: 28px;
 	align-items: start;
 }
 
-/* The result is shown first on a phone, and stays in view beside the form on a computer. */
-.tool-result {
-	grid-column: 2;
+.tool-form {
+	grid-column: 1;
 	grid-row: 1;
-	position: sticky;
-	top: 88px;
+	display: grid;
+	gap: 18px;
+	counter-reset: tool-group;
+}
+
+.tool-group {
 	display: grid;
 	gap: 12px;
+	min-width: 0;
+	margin: 0;
 	padding: 20px;
 	border: 1px solid var(--border);
 	border-radius: var(--radius);
@@ -49,32 +115,26 @@
 	box-shadow: var(--shadow-soft);
 }
 
-.tool-result h2 {
-	margin: 0;
-	font-size: 1.1rem;
-}
-
-.tool-form {
-	grid-column: 1;
-	grid-row: 1;
-	display: grid;
-	gap: 16px;
-}
-
-.tool-group {
-	display: grid;
-	gap: 8px;
-	margin: 0;
-	padding: 16px;
-	border: 1px solid var(--border);
-	border-radius: var(--radius);
-	background: var(--surface);
-	min-width: 0;
-}
-
 .tool-group legend {
-	padding: 0 6px;
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 0 8px;
+	font-size: 1.05rem;
 	font-weight: 700;
+}
+
+.tool-group legend::before {
+	content: counter(tool-group);
+	counter-increment: tool-group;
+	display: grid;
+	place-items: center;
+	width: 26px;
+	height: 26px;
+	border-radius: 50%;
+	background: var(--accent);
+	color: #fff;
+	font-size: 0.85rem;
 }
 
 .tool-muted {
@@ -85,42 +145,70 @@
 
 .tool-grid {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-	gap: 12px;
+	grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+	gap: 14px;
 }
 
 .tool-field {
 	display: grid;
-	gap: 4px;
-	font-size: 0.9rem;
+	gap: 6px;
 	min-width: 0;
+	font-size: 0.9rem;
 }
 
 .tool-field > span:first-child {
 	color: var(--muted);
+	font-weight: 600;
 }
 
 .tool-input {
 	display: flex;
 	align-items: center;
-	gap: 6px;
 	min-width: 0;
+	border: 1px solid var(--border);
+	border-radius: 12px;
+	background: var(--bg-deep);
+	transition:
+		border-color 0.15s ease,
+		box-shadow 0.15s ease;
 }
 
-.tool-input input {
+.tool-input:focus-within {
+	border-color: var(--accent);
+	background: var(--surface);
+	box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+/* 16 px keeps iPhones from zooming into the field */
+.tool-input input,
+.tool-input select {
 	flex: 1;
+	width: 100%;
 	min-width: 0;
+	min-height: 46px;
+	padding: 0 12px;
+	border: 0;
+	outline: 0;
+	background: transparent;
+	color: var(--text);
+	font: inherit;
+	font-size: 1rem;
 }
 
 .tool-input small {
 	flex: none;
+	padding-right: 12px;
 	color: var(--muted);
+	font-size: 0.85rem;
 	white-space: nowrap;
 }
 
 .tool-input select {
 	flex: none;
 	width: auto;
+	padding-right: 8px;
+	border-left: 1px solid var(--border);
+	cursor: pointer;
 }
 
 .tool-actions {
@@ -129,10 +217,34 @@
 	gap: 10px;
 }
 
+/* ---- the result ------------------------------------------------------------------------ */
+.tool-result {
+	grid-column: 2;
+	grid-row: 1;
+	position: sticky;
+	top: 88px;
+	display: grid;
+	gap: 14px;
+	padding: 24px;
+	border: 1px solid var(--border);
+	border-top: 4px solid var(--accent);
+	border-radius: var(--radius);
+	background: var(--surface);
+	box-shadow: var(--shadow-soft);
+}
+
+.tool-result h2 {
+	margin: 0;
+	color: var(--muted);
+	font-size: 0.82rem;
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+}
+
 .tool-answer {
 	margin: 0;
-	font-size: 1.5rem;
-	line-height: 1.25;
+	font-size: clamp(1.5rem, 4vw, 2rem);
+	line-height: 1.2;
 }
 
 .tool-answer strong {
@@ -144,21 +256,120 @@
 	color: var(--muted);
 }
 
+.tool-gauge {
+	display: grid;
+	gap: 6px;
+}
+
+.tool-gauge-track {
+	position: relative;
+	height: 38px;
+	overflow: hidden;
+	border: 1px solid var(--border);
+	border-radius: 12px;
+	background: linear-gradient(
+		90deg,
+		var(--bg-deep) 0 var(--level),
+		color-mix(in srgb, var(--accent) 16%, var(--surface)) var(--level) 100%
+	);
+}
+
+.tool-gauge-band {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	background: repeating-linear-gradient(
+		45deg,
+		color-mix(in srgb, var(--accent) 40%, transparent) 0 4px,
+		transparent 4px 8px
+	);
+}
+
+.tool-gauge-marker {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	width: 4px;
+	margin-left: -2px;
+	background: var(--accent);
+}
+
+/* where the snow starts to settle: a dashed line */
+.tool-gauge-settle {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	width: 0;
+	margin-left: -1px;
+	border-left: 3px dashed var(--accent);
+}
+
+.tool-gauge-key {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 16px;
+	color: var(--muted);
+	font-size: 0.78rem;
+}
+
+.tool-gauge-key span::before {
+	content: "";
+	display: inline-block;
+	width: 18px;
+	margin-right: 6px;
+	vertical-align: middle;
+	border-top: 3px solid var(--accent);
+}
+
+.tool-gauge-key .key-dash::before {
+	border-top-style: dashed;
+}
+
+.tool-warnings {
+	display: grid;
+	gap: 6px;
+	margin: 0;
+	padding: 10px 12px 10px 28px;
+	border-left: 4px solid var(--signal);
+	border-radius: var(--radius-sm);
+	background: var(--bg-deep);
+	font-size: 0.92rem;
+	font-weight: 600;
+}
+
+.tool-gauge-labels,
+.tool-gauge-scale {
+	display: flex;
+	justify-content: space-between;
+	color: var(--muted);
+	font-size: 0.78rem;
+}
+
+.tool-gauge-labels {
+	position: absolute;
+	inset: 0;
+	align-items: center;
+	padding: 0 10px;
+	font-weight: 700;
+	pointer-events: none;
+}
+
 .tool-confidence {
 	margin: 0;
 	padding: 10px 12px;
+	border-left: 4px solid var(--accent);
 	border-radius: var(--radius-sm);
 	background: var(--bg-deep);
 	font-size: 0.92rem;
 }
 
 .tool-confidence.low {
-	border-left: 4px solid var(--signal);
+	border-left-color: var(--signal);
 }
 
 .tool-facts {
 	display: grid;
-	gap: 6px;
+	gap: 8px;
 	margin: 0;
 }
 
@@ -166,6 +377,8 @@
 	display: flex;
 	justify-content: space-between;
 	gap: 12px;
+	padding-bottom: 8px;
+	border-bottom: 1px solid var(--border);
 }
 
 .tool-facts dt {
@@ -182,12 +395,17 @@
 	font-size: 0.95rem;
 }
 
+.tool-block summary {
+	cursor: pointer;
+	font-weight: 700;
+}
+
 .tool-block ul,
 .tool-notes,
 .tool-errors {
 	display: grid;
 	gap: 8px;
-	margin: 0;
+	margin: 8px 0 0;
 	padding-left: 18px;
 	font-size: 0.9rem;
 }
@@ -202,8 +420,8 @@
 }
 
 .tool-about {
-	margin-top: 24px;
-	padding: 16px;
+	margin-top: 28px;
+	padding: 18px 20px;
 	border: 1px solid var(--border);
 	border-radius: var(--radius);
 	background: var(--surface);
@@ -218,9 +436,15 @@
 	color: var(--muted);
 }
 
+/* On a phone the answer follows you down the form, above the tab bar. */
+.tool-sticky {
+	display: none;
+}
+
 @media (max-width: 860px) {
 	.tool-layout {
 		grid-template-columns: minmax(0, 1fr);
+		padding-bottom: 72px;
 	}
 
 	.tool-result,
@@ -236,8 +460,49 @@
 		grid-row: 2;
 	}
 
-	/* two short fields side by side on a phone */
+	.tool-group {
+		padding: 16px;
+	}
+
 	.tool-grid {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 12px;
+	}
+
+	.tool-sticky {
+		position: fixed;
+		right: 12px;
+		bottom: calc(78px + env(safe-area-inset-bottom));
+		left: 12px;
+		z-index: 25;
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		padding: 10px 14px;
+		border: 1px solid var(--accent);
+		border-radius: 14px;
+		background: var(--surface);
+		box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+		font-weight: 700;
+	}
+
+	.tool-sticky svg {
+		flex: none;
+		color: var(--accent);
+	}
+}
+
+@media (max-width: 560px) {
+	.tool-card {
+		grid-template-columns: minmax(0, 1fr);
+		padding: 22px;
+	}
+
+	.tool-card-icon {
+		grid-row: auto;
+	}
+
+	.tool-card .button {
+		width: 100%;
 	}
 }

@@ -38,7 +38,10 @@ export function isSameOrigin(request: Request): boolean {
 	if (!origin) return true;
 
 	try {
-		const hosts = [request.headers.get("host"), firstValue(request.headers.get("x-forwarded-host"))];
+		const hosts = [
+			request.headers.get("host"),
+			firstValue(request.headers.get("x-forwarded-host")),
+		];
 
 		return hosts.includes(new URL(origin).host);
 	} catch {

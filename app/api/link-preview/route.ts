@@ -51,7 +51,8 @@ export async function GET(request: Request) {
 		return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 	}
 
-	if (throttled(throttleKey(request))) return NextResponse.json({ error: "Too many requests" }, { status: 429 });
+	if (throttled(throttleKey(request)))
+		return NextResponse.json({ error: "Too many requests" }, { status: 429 });
 
 	const value = new URL(request.url).searchParams.get("url") ?? "";
 	const url = value.length <= 2048 ? checkUrl(value) : null;
