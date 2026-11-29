@@ -325,6 +325,61 @@
 	border-top-style: dashed;
 }
 
+/* the verdict: how hard snow is at the height that matters, and why */
+.tool-verdict {
+	display: grid;
+	gap: 8px;
+	padding: 12px 14px;
+	border-left: 5px solid var(--accent);
+	border-radius: var(--radius-sm);
+	background: var(--bg-deep);
+}
+
+.tool-verdict.step-2 {
+	border-left-color: var(--signal);
+}
+
+.tool-verdict.step-3,
+.tool-verdict.step-4,
+.tool-verdict.step-5 {
+	border-left-color: #c0392b;
+}
+
+.tool-verdict-title {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 4px 10px;
+	margin: 0;
+}
+
+.tool-verdict-title span {
+	color: var(--muted);
+	font-size: 0.85rem;
+}
+
+.tool-verdict-title strong {
+	font-size: 1.15rem;
+}
+
+.tool-verdict ul {
+	display: grid;
+	gap: 6px;
+	margin: 0;
+	padding-left: 18px;
+	color: var(--muted);
+	font-size: 0.9rem;
+}
+
+.tool-ice {
+	margin: 0;
+	font-size: 0.9rem;
+}
+
+.tool-warnings li.error {
+	color: #c0392b;
+}
+
 .tool-warnings {
 	display: grid;
 	gap: 6px;

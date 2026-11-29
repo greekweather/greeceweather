@@ -55,6 +55,12 @@ const GROUPS: Group[] = [
 				unit: "m",
 				placeholder: "0",
 			},
+			{
+				key: "targetElevation",
+				label: "Υψόμετρο που σε ενδιαφέρει",
+				unit: "m",
+				placeholder: "όπως των τιμών",
+			},
 		],
 	},
 ];
@@ -123,6 +129,7 @@ export function SnowLevelCalculator() {
 
 		return {
 			surfaceElevation: number(values.surfaceElevation),
+			targetElevation: number(values.targetElevation),
 			t2m: number(values.t2m),
 			t925: number(values.t925),
 			t850: number(values.t850),
@@ -222,12 +229,46 @@ export function SnowLevelCalculator() {
 					</ul>
 				) : (
 					<>
+						<div className={`tool-verdict step-${result.feasibility.step}`}>
+							<p className="tool-verdict-title">
+								<span>Στα {result.feasibility.target} m</span>
+								<strong>{result.feasibility.label}</strong>
+							</p>
+
+							<ul>
+								{result.feasibility.reasons.map((reason) => (
+									<li key={reason}>{reason}</li>
+								))}
+							</ul>
+						</div>
+
+						{result.issues.length > 0 && (
+							<ul className="tool-warnings" role="alert">
+								{result.issues.map((entry) => (
+									<li key={entry.text} className={entry.severity}>
+										{entry.text}
+									</li>
+								))}
+							</ul>
+						)}
+
+						{result.ice && (
+							<p className="tool-ice">
+								<strong>Πάγος στα νέφη: {Math.round(result.ice.probability * 100)}%.</strong>{" "}
+								{result.ice.verdict}
+							</p>
+						)}
+
 						{result.warnings.length > 0 && (
 							<ul className="tool-warnings" role="alert">
 								{result.warnings.map((warning) => (
 									<li key={warning}>{warning}</li>
 								))}
 							</ul>
+						)}
+
+						{result.impossible && (
+							<p className="tool-muted">Θεωρητικό αποτέλεσμα, αν οι τιμές ήταν σωστές:</p>
 						)}
 
 						<p className="tool-answer">
