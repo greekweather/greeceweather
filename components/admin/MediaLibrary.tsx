@@ -5,9 +5,10 @@ import { useState } from "react";
 
 import { useDuplicatePrompt } from "@/components/admin/DuplicatePrompt";
 import { EmptyState } from "@/components/EmptyState";
-import { findVisualDuplicate, indexUploaded } from "@/lib/image-hash";
+import { findVisualDuplicate, forgetIndexed, indexUploaded } from "@/lib/image-hash";
 import { renameImage } from "@/lib/image-rename";
 import { uploadKeepingName } from "@/lib/image-upload";
+import { withVersion } from "@/lib/image-url";
 import { count, pick } from "@/lib/plural";
 import { storageFileBase } from "@/lib/slug";
 import { createClient } from "@/lib/supabase/client";
@@ -105,10 +106,12 @@ export function MediaLibrary({
 
 		const { data: publicUrl } = supabase.storage.from("post-images").getPublicUrl(fileName);
 
+		const createdAt = new Date().toISOString();
+
 		return {
 			name: fileName,
-			url: publicUrl.publicUrl,
-			created_at: new Date().toISOString(),
+			url: withVersion(publicUrl.publicUrl, createdAt),
+			created_at: createdAt,
 			size: optimized.size,
 			content_type: "image/webp",
 		};
@@ -193,6 +196,9 @@ export function MediaLibrary({
 			setMessage(`Σφάλμα διαγραφής: ${error.message}`);
 			return;
 		}
+
+		// its fingerprint goes too: a new image with this name must not be taken for the old one
+		await forgetIndexed(supabase.storage.from("post-images").getPublicUrl(name).data.publicUrl);
 
 		setFiles((current) => current.filter((file) => file.name !== name));
 		setMessage("Η εικόνα διαγράφηκε.");

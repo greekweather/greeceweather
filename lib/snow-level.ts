@@ -28,6 +28,9 @@
 //   - Snow needs ice in the cloud. The coldest level given stands for the cloud top: at -4 °C
 //     there is almost no ice, at -10 °C 50 – 60% of the clouds have some, at -12 °C 70%, at
 //     -15 °C 90%, at -20 °C almost all (NWS). Warmer than that: rain, drizzle or freezing drizzle.
+//   - The Total Totals index (TT = T850 + Td850 − 2·T500) measures how unstable the column is. A high
+//     value means bursts of heavy snow, which cool the air more and settle more easily; a low one
+//     means weak, steady precipitation. It also stands in for the precipitation when none is given.
 //   - "Difficulty" compares the snow level with the height the visitor cares about, then adds
 //     what the situations that really brought snow to Athens show (T850 of -5.5 °C or lower and
 //     T500 of -27 to -32 °C in every case of the Meteoclub study), and the season.
@@ -105,6 +108,8 @@ export type SnowResult =
 			warmLayer: boolean;
 			/** the numbers cannot belong together: the answer is only a theory */
 			impossible: boolean;
+			/** the Total Totals index: how unstable the column is; null without T850 and T500 */
+			tt: { value: number; vt: number; ct: number; category: string; rateGuess: number } | null;
 			/** how likely there is ice in the cloud, from its coldest given level; null when not known */
 			ice: { probability: number; coldest: number; verdict: string } | null;
 			feasibility: Feasibility;
@@ -198,6 +203,38 @@ export function settlingWetBulb(rate: number): number {
 }
 
 type Point = { z: number; t: number; rh: number; p: number };
+
+/** Dew point (°C) from the temperature and the relative humidity (%), Magnus formula. */
+export function dewPointFromHumidity(tempC: number, rh: number): number {
+	const a = 17.625;
+	const b = 243.04;
+	const gamma = Math.log(Math.min(100, Math.max(1, rh)) / 100) + (a * tempC) / (b + tempC);
+
+	return (b * gamma) / (a - gamma);
+}
+
+/**
+ * The Total Totals index, TT = (T850 − T500) + (Td850 − T500), and what it says about snow:
+ * the kind of precipitation to expect and a guess of its rate in mm per hour.
+ */
+export function totalTotals(t850: number, td850: number, t500: number) {
+	const vt = t850 - t500;
+	const ct = td850 - t500;
+	const value = vt + ct;
+
+	const [category, rateGuess] =
+		value < 30
+			? ["Πολύ σταθερή στήλη: ασθενής και συνεχής υετός.", 0.3]
+			: value < 40
+				? ["Σταθερή έως ήπια ασταθής στήλη: κυρίως συνεχής υετός.", 0.7]
+				: value < 46
+					? ["Μέτρια αστάθεια: ριπές χιονιού και μπόρες.", 1.5]
+					: value < 52
+						? ["Ασταθής στήλη: έντονες ριπές χιονιού, πιθανό χαλαζόχιονο.", 3]
+						: ["Πολύ ασταθής στήλη: χιονοθύελλες, ακόμη και κεραυνοί με χιόνι.", 5];
+
+	return { value, vt, ct, category: category as string, rateGuess: rateGuess as number };
+}
 
 /** Chance (0 – 1) that a cloud whose coldest part is at `tempC` contains ice (NWS, Weather 101). */
 export function iceProbability(tempC: number): number {
@@ -358,7 +395,20 @@ export function estimateSnowLevel(input: SnowInput): SnowResult {
 
 	const surfaceZ = finite(input.surfaceElevation) ? input.surfaceElevation : 0;
 	const target = finite(input.targetElevation) ? input.targetElevation : surfaceZ;
-	const rate = finite(input.precipitation) ? input.precipitation : 0;
+	const givenRate = finite(input.precipitation) ? input.precipitation : undefined;
+
+	// instability: the dew point at 850 hPa comes from the humidity given, or is taken as for a day with precipitation
+	const tt =
+		finite(input.t850) && finite(input.t500)
+			? totalTotals(
+					input.t850,
+					dewPointFromHumidity(input.t850, finite(input.rh850) ? input.rh850 : 92),
+					input.t500,
+				)
+			: null;
+
+	// with no precipitation given, the instability says how heavy it is likely to be
+	const rate = givenRate ?? tt?.rateGuess ?? 0;
 	const precipitating = rate > 0;
 	// the estimate is for a day with precipitation, so the air near it is close to saturated
 	const assumedRh = rate >= 2 ? 95 : 92;
@@ -504,6 +554,14 @@ export function estimateSnowLevel(input: SnowInput): SnowResult {
 		);
 	}
 
+	if (givenRate !== undefined && tt && tt.value >= 46) {
+		adjust(
+			"Αστάθεια (δείκτης TT)",
+			-(tt.value >= 54 ? 75 : tt.value >= 50 ? 50 : 25),
+			`Με TT ${fmt(tt.value, 0)} ο υετός έρχεται σε έντονες ριπές, πιο δυνατές από τον μέσο ρυθμό που έδωσες, και το χιόνι που λιώνει ψύχει περισσότερο τον αέρα.`,
+		);
+	}
+
 	if (finite(input.hour)) {
 		const damp = 1 / (1 + rate);
 
@@ -616,6 +674,13 @@ export function estimateSnowLevel(input: SnowInput): SnowResult {
 		}
 	}
 
+	if (tt && tt.value < 18) {
+		issue(
+			"warning",
+			`Ο δείκτης TT είναι μόλις ${fmt(tt.value, 0)}: εξαιρετικά σταθερή στήλη, πολύ ασυνήθιστη όταν υπάρχει υετός.`,
+		);
+	}
+
 	if (month && [6, 7, 8].includes(month) && finite(input.t850) && input.t850 < 0) {
 		issue(
 			"warning",
@@ -706,6 +771,18 @@ export function estimateSnowLevel(input: SnowInput): SnowResult {
 		if (empirical >= 3) {
 			reasons.push(
 				`Στις χιονοπτώσεις που έχουν καταγραφεί στην Αθήνα το T850 ήταν πάντα −5,5 °C ή χαμηλότερο· εδώ είναι ${fmt(input.t850 as number)} °C.`,
+			);
+		}
+	}
+
+	if (tt && step <= 3) {
+		if (tt.value >= 46) {
+			reasons.push(
+				`Ο δείκτης TT είναι ${fmt(tt.value, 0)}: ασταθής στήλη. Οι ριπές χιονιού στρώνουν και κατεβάζουν το όριο πιο εύκολα.`,
+			);
+		} else if (tt.value < 30) {
+			reasons.push(
+				`Ο δείκτης TT είναι ${fmt(tt.value, 0)}: πολύ σταθερή στήλη, άρα ασθενής υετός. Το χιόνι θα στρώσει δύσκολα.`,
 			);
 		}
 	}
@@ -828,6 +905,10 @@ export function estimateSnowLevel(input: SnowInput): SnowResult {
 		"Θερμοκρασία στα 700 ή 500 hPa: δείχνει αν υπάρχει πάγος στα νέφη και αν το προφίλ είναι ρεαλιστικό.",
 	);
 	missing(
+		tt !== null,
+		"Θερμοκρασίες στα 850 και 500 hPa (και υγρασία 850): δίνουν τον δείκτη TT, που δείχνει αν ο υετός θα είναι ήπιος ή σε έντονες ριπές.",
+	);
+	missing(
 		anyRh,
 		"Υγρασία (σημείο δρόσου ή RH): με ξηρό αέρα το χιόνι αντέχει σε υψηλότερη θερμοκρασία.",
 	);
@@ -860,7 +941,11 @@ export function estimateSnowLevel(input: SnowInput): SnowResult {
 	}
 
 	if (!finite(input.precipitation)) {
-		notes.push("Δεν δόθηκε υετός: η χιονοστρώση υπολογίστηκε για ασθενή χιονόπτωση.");
+		notes.push(
+			tt
+				? `Δεν δόθηκε υετός: από τον δείκτη TT (${fmt(tt.value, 0)}) εκτιμήσαμε περίπου ${fmt(tt.rateGuess)} mm/ώρα. ${tt.category}`
+				: "Δεν δόθηκε υετός: η χιονοστρώση υπολογίστηκε για ασθενή χιονόπτωση.",
+		);
 	}
 
 	notes.push(
@@ -877,6 +962,7 @@ export function estimateSnowLevel(input: SnowInput): SnowResult {
 		accumulationAtSurface: accumulationAtSurface && !warmLayer,
 		warmLayer,
 		impossible,
+		tt,
 		ice,
 		feasibility,
 		issues,

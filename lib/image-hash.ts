@@ -1,3 +1,4 @@
+import { stripVersion } from "@/lib/image-url";
 import { createClient } from "@/lib/supabase/client";
 
 // Visual duplicate check, entirely in the browser: every picture is shrunk to a 9x8 grey
@@ -240,8 +241,9 @@ async function saveRemote(entries: Record<string, ImageFingerprint>) {
 }
 
 /** Adds a just-uploaded file to the index under its new address. Never throws. */
-export async function indexUploaded(file: Blob, url: string): Promise<void> {
+export async function indexUploaded(file: Blob, address: string): Promise<void> {
 	try {
+		const url = stripVersion(address);
 		const fp = await fingerprintFile(file);
 
 		loadIndex()[url] = fp;
@@ -264,7 +266,7 @@ export async function fingerprintLibrary<T extends { url: string }>(
 
 	const known = loadIndex();
 	const list = images.slice(0, MAX_SCANNED);
-	const missing = list.filter((item) => !known[item.url]);
+	const missing = list.filter((item) => !known[stripVersion(item.url)]);
 	const fresh: Record<string, ImageFingerprint> = {};
 	let done = 0;
 	let next = 0;
@@ -278,8 +280,8 @@ export async function fingerprintLibrary<T extends { url: string }>(
 			try {
 				const fp = await fingerprintUrl(item.url);
 
-				known[item.url] = fp;
-				fresh[item.url] = fp;
+				known[stripVersion(item.url)] = fp;
+				fresh[stripVersion(item.url)] = fp;
 			} catch {}
 
 			done += 1;
@@ -295,9 +297,11 @@ export async function fingerprintLibrary<T extends { url: string }>(
 		await saveRemote(fresh);
 	}
 
-	return list.flatMap((item) =>
-		known[item.url] ? [{ ...item, fingerprint: known[item.url] }] : [],
-	);
+	return list.flatMap((item) => {
+		const fingerprint = known[stripVersion(item.url)];
+
+		return fingerprint ? [{ ...item, fingerprint }] : [];
+	});
 }
 
 /** The library image that looks like `file`, or null (also null when the check cannot run). */
@@ -316,19 +320,50 @@ export async function findVisualDuplicate<T extends { url: string }>(
 	}
 }
 
-/** An image was renamed: its fingerprint moves to the new address, nothing is downloaded. */
-export async function renameIndexed(oldUrl: string, newUrl: string): Promise<void> {
+/**
+ * An image was renamed: its fingerprint moves to the new address, nothing is downloaded. If an
+ * image that was deleted once had that address, its old fingerprint is removed first, so the
+ * renamed image is never taken for it.
+ */
+export async function renameIndexed(oldAddress: string, newAddress: string): Promise<void> {
+	const oldUrl = stripVersion(oldAddress);
+	const newUrl = stripVersion(newAddress);
+
 	try {
 		const known = loadIndex();
 
 		if (known[oldUrl]) {
 			known[newUrl] = known[oldUrl];
 			delete known[oldUrl];
+		} else {
+			delete known[newUrl];
+		}
+
+		saveIndex();
+
+		if (!remoteBroken) {
+			const supabase = createClient();
+
+			await supabase.from("image_fingerprints").delete().eq("url", newUrl);
+			await supabase.from("image_fingerprints").update({ url: newUrl }).eq("url", oldUrl);
+		}
+	} catch {}
+}
+
+/** An image was deleted: its fingerprint goes too, here and in the database. */
+export async function forgetIndexed(address: string): Promise<void> {
+	const url = stripVersion(address);
+
+	try {
+		const known = loadIndex();
+
+		if (known[url]) {
+			delete known[url];
 			saveIndex();
 		}
 
 		if (!remoteBroken) {
-			await createClient().from("image_fingerprints").update({ url: newUrl }).eq("url", oldUrl);
+			await createClient().from("image_fingerprints").delete().eq("url", url);
 		}
 	} catch {}
 }

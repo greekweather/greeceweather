@@ -252,6 +252,8 @@ export function SnowLevelCalculator() {
 							</ul>
 						)}
 
+						{result.tt && <p className="tool-ice">{result.tt.category}</p>}
+
 						{result.ice && (
 							<p className="tool-ice">
 								<strong>Πάγος στα νέφη: {Math.round(result.ice.probability * 100)}%.</strong>{" "}
@@ -327,6 +329,13 @@ export function SnowLevelCalculator() {
 								<dt>Χιονοστρώση</dt>
 								<dd>{settleText}</dd>
 							</div>
+
+							{result.tt && (
+								<div>
+									<dt>Δείκτης TT</dt>
+									<dd>{Math.round(result.tt.value)}</dd>
+								</div>
+							)}
 
 							{result.freezingLevel !== null && (
 								<div>

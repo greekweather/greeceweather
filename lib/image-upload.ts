@@ -1,3 +1,4 @@
+import { withVersion } from "@/lib/image-url";
 import { storageFileBase } from "@/lib/slug";
 import { createClient } from "@/lib/supabase/client";
 
@@ -126,10 +127,12 @@ export async function uploadImage(file: File): Promise<StoredImage> {
 
 	const path = await uploadKeepingName("", compressed.name, compressed);
 	const { data } = supabase.storage.from(IMAGE_BUCKET).getPublicUrl(path);
+	const createdAt = new Date().toISOString();
+
 	return {
 		path,
-		url: data.publicUrl,
-		createdAt: new Date().toISOString(),
+		url: withVersion(data.publicUrl, createdAt),
+		createdAt,
 		size: compressed.size,
 	};
 }
@@ -155,7 +158,10 @@ async function walk(prefix: string, depth: number): Promise<StoredImage[]> {
 
 		found.push({
 			path,
-			url: supabase.storage.from(IMAGE_BUCKET).getPublicUrl(path).data.publicUrl,
+			url: withVersion(
+				supabase.storage.from(IMAGE_BUCKET).getPublicUrl(path).data.publicUrl,
+				item.created_at,
+			),
 			createdAt: item.created_at ?? null,
 			size: item.metadata?.size ?? null,
 		});

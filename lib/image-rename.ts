@@ -1,6 +1,7 @@
 import { refreshAfterImageRenameAction } from "@/app/actions";
 import { renameIndexed } from "@/lib/image-hash";
 import { IMAGE_BUCKET, nextFreeName } from "@/lib/image-upload";
+import { imageUrlPattern, stripVersion, withVersion } from "@/lib/image-url";
 import { storageFileBase } from "@/lib/slug";
 import { createClient } from "@/lib/supabase/client";
 
@@ -30,8 +31,17 @@ export async function renameImage(oldName: string, typed: string): Promise<Renam
 
 	// A name that is already used gets a number, as with uploads: snowy -> snowy-2.
 	const newName = `${await nextFreeName("", base, extension)}${extension}`;
-	const oldUrl = bucket.getPublicUrl(oldName).data.publicUrl;
-	const newUrl = bucket.getPublicUrl(newName).data.publicUrl;
+	const oldUrl = stripVersion(bucket.getPublicUrl(oldName).data.publicUrl);
+
+	// The new address carries the version of THIS file. A file that was deleted once may have had
+	// this name, and the cache would show it instead (Supabase and browsers keep files a year).
+	const slash = oldName.lastIndexOf("/");
+	const { data: siblings } = await bucket.list(slash >= 0 ? oldName.slice(0, slash) : "", {
+		limit: 100,
+		search: slash >= 0 ? oldName.slice(slash + 1) : oldName,
+	});
+	const created = siblings?.find((item) => item.name === oldName.slice(slash + 1))?.created_at;
+	const newUrl = withVersion(bucket.getPublicUrl(newName).data.publicUrl, created ?? Date.now());
 
 	const { error: moveError } = await bucket.move(oldName, newName);
 
@@ -41,7 +51,10 @@ export async function renameImage(oldName: string, typed: string): Promise<Renam
 
 	try {
 		const [byCover, byText] = await Promise.all([
-			supabase.from("posts").select("id,slug,image_url,content").eq("image_url", oldUrl),
+			supabase
+				.from("posts")
+				.select("id,slug,image_url,content")
+				.ilike("image_url", `%${escapeLike(oldUrl)}%`),
 			supabase
 				.from("posts")
 				.select("id,slug,image_url,content")
@@ -61,8 +74,10 @@ export async function renameImage(oldName: string, typed: string): Promise<Renam
 			const { error } = await supabase
 				.from("posts")
 				.update({
-					image_url: post.image_url ? post.image_url.split(oldUrl).join(newUrl) : null,
-					content: (post.content ?? "").split(oldUrl).join(newUrl),
+					image_url: post.image_url
+						? post.image_url.replace(imageUrlPattern(oldUrl), () => newUrl)
+						: null,
+					content: (post.content ?? "").replace(imageUrlPattern(oldUrl), () => newUrl),
 				})
 				.eq("id", post.id);
 

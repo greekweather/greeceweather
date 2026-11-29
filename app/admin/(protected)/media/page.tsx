@@ -1,5 +1,6 @@
 import { MediaLibrary } from "@/components/admin/MediaLibrary";
 import { Pagination } from "@/components/admin/Pagination";
+import { withVersion } from "@/lib/image-url";
 import { listAllFiles } from "@/lib/media";
 import { pageSizeFor } from "@/lib/page-size";
 import { paginate } from "@/lib/pagination";
@@ -19,7 +20,10 @@ export default async function MediaPage({
 	// the duplicate check looks at the whole library, the grid only at the search result
 	const libraryIndex = storageFiles.slice(0, 2000).map((file) => ({
 		name: file.name,
-		url: supabase.storage.from("post-images").getPublicUrl(file.name).data.publicUrl,
+		url: withVersion(
+			supabase.storage.from("post-images").getPublicUrl(file.name).data.publicUrl,
+			file.created_at,
+		),
 	}));
 
 	const needle = query.toLowerCase();
@@ -34,7 +38,7 @@ export default async function MediaPage({
 
 		return {
 			name: file.name,
-			url: publicUrl.publicUrl,
+			url: withVersion(publicUrl.publicUrl, file.created_at),
 			created_at: file.created_at ?? null,
 			size: file.metadata?.size ?? null,
 			content_type: file.metadata?.mimetype ?? null,
