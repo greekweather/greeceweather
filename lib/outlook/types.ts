@@ -174,6 +174,13 @@ export function markerScale(marker: { size?: number }): number {
 	return (marker.size ?? MARKER_SIZE.default) / 100;
 }
 
+export const STORM_SIZE = { min: 40, max: 400, step: 5, default: 100 } as const;
+
+/** How much bigger (or smaller) than usual a storm symbol is drawn: 1 is the usual size. */
+export function stormScale(storm: { size?: number }): number {
+	return (storm.size ?? STORM_SIZE.default) / 100;
+}
+
 export type Storm = {
 	id: string;
 	kind: "storm";
@@ -184,6 +191,8 @@ export type Storm = {
 	type: StormTypeId | null;
 	note: string;
 	labelPos: LabelPos;
+	/** size of the symbol in percent of the usual one (STORM_SIZE); missing means the usual size */
+	size?: number;
 };
 
 export type MapElement = Area | XMarker | Storm;

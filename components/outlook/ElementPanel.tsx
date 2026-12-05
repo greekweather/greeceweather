@@ -15,6 +15,7 @@ import {
 	type MapElement,
 	MIN_PRESSURE,
 	pressureClass,
+	STORM_SIZE,
 	STORM_TYPES,
 	type Storm,
 	type StormTypeId,
@@ -353,6 +354,58 @@ function StormFields({ storm, onChange }: { storm: Storm; onChange: Patch }) {
 						</option>
 					))}
 				</select>
+			</div>
+
+			<div className="outlook-field">
+				<label htmlFor="outlook-storm-size">Μέγεθος καταιγίδας (%)</label>
+				<input
+					id="outlook-storm-number"
+					aria-label="Μέγεθος καταιγίδας σε ποσοστό"
+					type="number"
+					inputMode="numeric"
+					min={STORM_SIZE.min}
+					max={STORM_SIZE.max}
+					step={1}
+					value={storm.size ?? STORM_SIZE.default}
+					onChange={(event) => {
+						const raw = Number(event.target.value);
+
+						if (!Number.isFinite(raw) || event.target.value === "") return;
+
+						const size = Math.round(Math.min(STORM_SIZE.max, Math.max(STORM_SIZE.min, raw)));
+
+						onChange({ ...storm, size }, `storm-size-${storm.id}`);
+					}}
+				/>
+				<input
+					id="outlook-storm-size"
+					type="range"
+					min={STORM_SIZE.min}
+					max={STORM_SIZE.max}
+					step={STORM_SIZE.step}
+					value={storm.size ?? STORM_SIZE.default}
+					onChange={(event) =>
+						onChange({ ...storm, size: Number(event.target.value) }, `storm-size-${storm.id}`)
+					}
+				/>
+				<div className="outlook-presets-row">
+					{[
+						{ label: "Μικρή", value: 60 },
+						{ label: "Κανονική", value: STORM_SIZE.default },
+						{ label: "Μεγάλη", value: 160 },
+						{ label: "Πολύ μεγάλη", value: 240 },
+					].map((preset) => (
+						<button
+							key={preset.value}
+							type="button"
+							className={(storm.size ?? STORM_SIZE.default) === preset.value ? "active" : ""}
+							onClick={() => onChange({ ...storm, size: preset.value })}
+						>
+							{preset.label}
+						</button>
+					))}
+				</div>
+				<small>Το σύμβολο μεγαλώνει ή μικραίνει, και το κείμενο μετακινείται μαζί του.</small>
 			</div>
 
 			<Position x={storm.x} y={storm.y} onMove={(x, y) => onChange({ ...storm, x, y })} />

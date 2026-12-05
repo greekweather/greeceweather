@@ -6,6 +6,7 @@ import {
 	MAX_PRESSURE,
 	type MapData,
 	MIN_PRESSURE,
+	STORM_SIZE,
 } from "@/lib/outlook/types";
 
 // Everything that comes from the browser is checked again here, on the server.
@@ -60,6 +61,7 @@ const storm = z.object({
 	type: z.enum(["td", "ts", "hu", "et", "sd", "ss", "med"]).nullable(),
 	note: z.string().trim().max(80),
 	labelPos: z.enum(["right", "left", "top", "bottom"]),
+	size: z.number().int().min(STORM_SIZE.min).max(STORM_SIZE.max).optional(),
 });
 
 const mapDataSchema = z.object({

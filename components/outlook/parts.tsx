@@ -23,6 +23,7 @@ import {
 	pressureClass,
 	type Storm,
 	type StormType,
+	stormScale,
 	stormType,
 	type XMarker,
 } from "@/lib/outlook/types";
@@ -374,9 +375,9 @@ function armPath(startDeg: number, from: number): string {
 	return points.join("");
 }
 
-export function symbolRadius(cls: PressureClass, type: StormType | null): number {
+export function symbolRadius(cls: PressureClass, type: StormType | null, scale = 1): number {
 	const outer = RING_RADII[cls.rings - 1];
-	return outer + (type && type.family !== "extratropical" ? 11 : 2);
+	return (outer + (type && type.family !== "extratropical" ? 11 : 2)) * scale;
 }
 
 /**
@@ -465,7 +466,7 @@ function StormLabel({
 	if (type) lines.push({ text: type.name, weight: 400, size: 11.5 });
 	if (storm.note) lines.push({ text: storm.note, weight: 400, size: 10.5, style: "italic" });
 
-	const off = symbolRadius(cls, type) + 6;
+	const off = symbolRadius(cls, type, stormScale(storm)) + 6;
 	const n = lines.length;
 	const side = storm.labelPos;
 
@@ -520,15 +521,18 @@ export function StormsLayer({ storms }: { storms: Storm[] }) {
 				if (!cls) return null;
 				const type = stormType(storm.type);
 				const [x, y] = toUnits(storm.x, storm.y);
+				const scale = stormScale(storm);
 
 				return (
 					<g key={storm.id} data-oid={storm.id} transform={`translate(${x} ${y})`}>
 						<circle
-							r={symbolRadius(cls, type)}
+							r={symbolRadius(cls, type, scale)}
 							fill="transparent"
 							style={{ pointerEvents: "all" }}
 						/>
-						<StormSymbol cls={cls} type={type} />
+						<g transform={`scale(${scale})`}>
+							<StormSymbol cls={cls} type={type} />
+						</g>
 						<StormLabel storm={storm} cls={cls} type={type} />
 					</g>
 				);

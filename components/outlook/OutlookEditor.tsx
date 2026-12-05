@@ -52,6 +52,7 @@ import {
 	markerScale,
 	type PolygonArea,
 	pressureClass,
+	stormScale,
 	stormType,
 } from "@/lib/outlook/types";
 
@@ -966,7 +967,7 @@ export function OutlookEditor({
 
 		if (selected.kind === "storm") {
 			const cls = pressureClass(selected.pressure);
-			if (cls) radius = symbolRadius(cls, stormType(selected.type)) + 4;
+			if (cls) radius = symbolRadius(cls, stormType(selected.type), stormScale(selected)) + 4;
 		}
 
 		return (

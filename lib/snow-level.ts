@@ -1,39 +1,52 @@
-// Estimates the height above which precipitation falls as snow ("snow level") and the height
-// above which it starts to settle ("snow cover"), from numbers read off a weather model. Every
-// input is optional: the more that is given, the narrower the answer. It is an estimate, NOT a
-// forecast, and says so (see `confidence`).
+// What falls at a given height, and where the snow starts to settle, from numbers read off a
+// weather model or a sounding. Every input is optional: the more is given, the narrower the
+// answer. It is an estimate, NOT a forecast, and says so.
 //
-// What it is based on, and where the numbers come from:
-//   - Snow and rain share the same wet-bulb temperature threshold: half of the precipitation is
-//     snow at about +1.0 °C wet-bulb over land (Jennings et al. 2018, 6,883 stations), the
-//     lower edge of the melting layer is at +0.8 °C and the upper edge at +0.3 °C (Schauwecker
-//     et al. 2017). The wet-bulb temperature is used, not the plain temperature, because dry air
-//     lets snow survive at higher temperatures (it cools the flakes as they evaporate).
-//   - Snow keeps falling 200 – 400 m below the freezing level before it has melted (about 210 m
-//     on average, NWS; 300 – 400 m in the Alps, Fabry and Zawadzki 1995). That is the second,
-//     simpler estimate, and it is blended with the first.
-//   - Melting snow cools the air under it, and the more precipitation, the more: about 60 m
-//     lower for light precipitation, over 300 m for heavy (Minder et al. 2011; Kain et al. 2000).
+// The physics it is built on:
+//   - The kind of precipitation follows the wet-bulb temperature near the ground, not the plain
+//     temperature: dry air cools the flakes as they evaporate, so snow survives at higher
+//     temperatures. Snow is the most likely kind below +0.3 °C wet-bulb, rain above +1.5 °C, and
+//     between them it is sleet (rain and snow together). The middle of that band, +0.9 °C, agrees
+//     with the +1.0 °C at which half of the precipitation is snow over land (Jennings et al.
+//     2018, 6,883 stations); the width, about 1.2 K or 200 – 250 m of height, with the depth of
+//     the melting layer (Schauwecker et al. 2017).
+//   - The wet-bulb temperature is found from the psychrometer equation with the pressure of each
+//     height: it is lower at 850 hPa than at the ground for the same temperature and humidity.
+//   - Snow keeps falling 200 – 400 m below the freezing level before it has melted (NWS: about
+//     210 m on average). That is a second, simpler estimate and it is blended with the first.
+//   - Melting snow cools the air under it, and more so the heavier the precipitation: about 60 m
+//     lower for light precipitation, over 300 m for heavy (Minder et al. 2011).
 //   - Settling needs a colder surface than falling: the wet-bulb limit for accumulation is about
-//     −0.5 °C for light snowfall and rises to about +0.5 °C for heavy snowfall, which beats the
-//     warmth of the ground, and falls in autumn and spring, when the ground is warm.
-//   - For Athens the studies of the situations that brought snow (Meteoclub) give T850 of −6 to
-//     −7 °C or lower and humidity under 80 – 85% for snow down to sea level: the estimate is
-//     tested against that (see the notes at the bottom).
-//   - Heights of the pressure levels follow the hypsometric equation. The pressure is taken into
-//     account for the wet-bulb temperature (it is lower at 850 hPa than at the ground).
-//   - Every set of numbers is also checked for being possible at all: the temperature cannot fall
-//     faster with height than the dry adiabat (9.8 K/km), and a 4 km thick layer that is almost
-//     isothermal does not occur in a system that gives precipitation.
-//   - Snow needs ice in the cloud. The coldest level given stands for the cloud top: at -4 °C
-//     there is almost no ice, at -10 °C 50 – 60% of the clouds have some, at -12 °C 70%, at
-//     -15 °C 90%, at -20 °C almost all (NWS). Warmer than that: rain, drizzle or freezing drizzle.
-//   - The Total Totals index (TT = T850 + Td850 − 2·T500) measures how unstable the column is. A high
-//     value means bursts of heavy snow, which cool the air more and settle more easily; a low one
-//     means weak, steady precipitation. It also stands in for the precipitation when none is given.
-//   - "Difficulty" compares the snow level with the height the visitor cares about, then adds
-//     what the situations that really brought snow to Athens show (T850 of -5.5 °C or lower and
-//     T500 of -27 to -32 °C in every case of the Meteoclub study), and the season.
+//     −0.5 °C for light snowfall and rises to about +0.5 °C for heavy snowfall; in autumn and
+//     spring, and by day, the ground is warm.
+//   - Snow needs ice in the cloud. The coldest level given stands for the cloud top: at −4 °C
+//     there is almost no ice, at −10 °C 50 – 60% of the clouds have some, at −12 °C 70%, at
+//     −15 °C 90%, at −20 °C almost all (NWS). Warmer than that: rain or drizzle.
+//   - A warm layer above cold ground melts the snow, which freezes again as ice pellets or
+//     freezing rain (NWS: warm layer under +0.5 °C: snow; +0.5 to +3 °C: ice pellets; above +3 °C:
+//     freezing rain).
+//   - The Total Totals index (TT = T850 + Td850 − 2·T500) measures how unstable the column is.
+//     A high value means bursts of heavy snow, which cool the air more and settle more easily; a
+//     low one, weak and steady precipitation. It stands in for the precipitation when none is given.
+//   - Whether the numbers can belong together is checked first: the temperature cannot fall with
+//     height faster than the dry adiabat (9.8 K/km), and a thick, almost isothermal layer does not
+//     occur where there is precipitation.
+//   - How much each value matters is measured, not assumed: the estimate is made again without it.
+//
+// The seasonal remarks are for the middle latitudes of the northern hemisphere.
+
+export type SoundingPoint = {
+	/** pressure, hPa */
+	p: number;
+	/** height above sea level, m */
+	z: number;
+	/** temperature, °C */
+	t: number;
+	/** relative humidity, % (or give the dew point) */
+	rh?: number;
+	/** dew point, °C */
+	td?: number;
+};
 
 export type SnowInput = {
 	/** height of the place the surface values belong to, in metres (default 0) */
@@ -48,7 +61,7 @@ export type SnowInput = {
 	rh2m?: number;
 	rh850?: number;
 	rh700?: number;
-	/** geopotential heights, in DECAMETRES (dam): 146 for 850 hPa, 552 for 500 hPa are typical */
+	/** geopotential heights, in DECAMETRES (dam): about 146 for 850 hPa and 552 for 500 hPa */
 	z850?: number;
 	z500?: number;
 	/** direction the wind comes FROM, in degrees, and its speed in km/h */
@@ -56,12 +69,14 @@ export type SnowInput = {
 	windSpeedKmh?: number;
 	/** precipitation, mm per hour */
 	precipitation?: number;
-	/** the height, in metres, at which the visitor wants to know if it will snow (default: the surface) */
+	/** the height, in metres, at which to say what falls (default: the surface) */
 	targetElevation?: number;
 	/** local hour, 0–23 (fractions allowed) */
 	hour?: number;
 	/** month, 1–12 */
 	month?: number;
+	/** a whole sounding (from a skew-T): used instead of the five levels when it is given */
+	sounding?: SoundingPoint[];
 };
 
 export type Adjustment = { label: string; meters: number; note: string };
@@ -70,60 +85,87 @@ export type Confidence = "good" | "fair" | "low";
 
 export type Issue = { severity: "error" | "warning"; text: string };
 
-export type Feasibility = {
-	/** 0 favourable … 5 practically impossible */
+export type PrecipKind = "snow" | "sleet" | "rain" | "freezingRain" | "icePellets";
+
+export type PrecipChance = {
+	kind: PrecipKind;
+	label: string;
+	/** 0 – 1 */
+	probability: number;
+	/** rounded to 5%, the five add up to 100 */
+	percent: number;
+	/** in words: "πολύ πιθανό", "ενδεχόμενο", … */
+	word: string;
+};
+
+export type Influence = {
+	label: string;
+	/** how much the snow level moves because this value is there, m (positive: it raises it) */
+	meters: number;
+	/** how much the chance of snow at the target moves because it is there, percentage points */
+	points: number;
+};
+
+export type Verdict = {
+	/** 0 very likely snow … 5 practically impossible */
 	step: number;
 	label: string;
 	target: number;
 	/** why, in order of importance */
 	reasons: string[];
-	/** how much colder the whole column would have to be for snow at the target height */
+	/** how much colder the whole column would have to be for snow to be the most likely at the target */
 	needed: { coolingK: number; t850: number | null; t2m: number | null } | null;
 };
 
-export const FEASIBILITY_LABELS = [
-	"Ευνοϊκό",
-	"Εφικτό, αλλά δύσκολα στρώνει",
-	"Οριακό",
-	"Δύσκολο",
-	"Πολύ δύσκολο",
-	"Πρακτικά αδύνατο",
+export const VERDICT_LABELS = [
+	"Χιόνι: πολύ πιθανό",
+	"Χιόνι: πιθανό",
+	"Χιόνι ή χιονόνερο: οριακά",
+	"Χιόνι: δύσκολο",
+	"Χιόνι: πολύ δύσκολο",
+	"Χιόνι: πρακτικά αδύνατο",
 ] as const;
 
 export type SnowResult =
 	| { ok: false; errors: string[] }
 	| {
 			ok: true;
-			/** where it starts to snow (half of the precipitation is snow), rounded to 50 m */
+			/** snow is the most likely kind of precipitation above this height, rounded to 50 m */
 			snowLevel: number;
+			/** rain is the most likely kind below this height; between the two it is sleet */
+			rainLevel: number;
+			/** the uncertainty of the snow level */
 			low: number;
 			high: number;
-			/** where the snow starts to settle on the ground, rounded to 50 m */
+			/** where the snow starts to settle on the ground */
 			accumulationLevel: number;
-			/** it snows down to the height of the surface values */
+			/** it is snow already at the height of the surface values */
 			snowAtSurface: boolean;
-			/** and it also settles there */
 			accumulationAtSurface: boolean;
-			/** a warm layer lies over cold ground: freezing rain or sleet, not snow */
+			/** what falls at the target height, most likely first */
+			chances: PrecipChance[];
+			/** the chance (0 – 1) that snow settles at the target height */
+			settleChance: number;
+			/** a warm layer lies over cold ground */
 			warmLayer: boolean;
 			/** the numbers cannot belong together: the answer is only a theory */
 			impossible: boolean;
-			/** the Total Totals index: how unstable the column is; null without T850 and T500 */
+			/** the Total Totals index; null without T850 and T500 */
 			tt: { value: number; vt: number; ct: number; category: string; rateGuess: number } | null;
-			/** how likely there is ice in the cloud, from its coldest given level; null when not known */
+			/** how likely there is ice in the cloud; null when not known */
 			ice: { probability: number; coldest: number; verdict: string } | null;
-			feasibility: Feasibility;
-			/** what is wrong or unusual about the numbers */
+			verdict: Verdict;
 			issues: Issue[];
 			freezingLevel: number | null;
 			wetBulbLevel: number | null;
+			/** how the two ways of finding the level were weighed */
+			methods: { wetBulb: number; freezing: number };
+			/** how much each value given moves the result */
+			influences: Influence[];
 			adjustments: Adjustment[];
 			confidence: Confidence;
-			/** things to be careful about, such as a warm layer over cold ground */
 			warnings: string[];
-			/** what would make the estimate better */
 			tips: string[];
-			/** facts about how it was calculated, shown under the result */
 			notes: string[];
 	  };
 
@@ -133,8 +175,10 @@ const PRESSURE = { 925: 925, 850: 850, 700: 700, 500: 500 } as const;
 const LAPSE = 0.0065; // K per metre, used above the highest level that was given
 
 // wet-bulb limits, in °C
-const SNOW_WET_BULB = 1.0; // half of the precipitation is snow
-const FREEZING_TO_SNOW_M = 250; // snow still falls this far under the freezing level
+const SNOW_WET_BULB = 0.3; // below it snow is the most likely
+const MID_WET_BULB = 0.9; // the middle of the sleet band
+const RAIN_WET_BULB = 1.5; // above it rain is the most likely
+const FREEZING_TO_MID_M = 250; // sleet is still falling this far under the freezing level
 
 const finite = (value: number | undefined): value is number =>
 	typeof value === "number" && Number.isFinite(value);
@@ -165,10 +209,18 @@ export function humidityFromDewPoint(tempC: number, dewC: number): number {
 	return Math.min(100, Math.max(1, (100 * saturation(dewC)) / saturation(tempC)));
 }
 
+/** Dew point (°C) from the temperature and the relative humidity (%), Magnus formula. */
+export function dewPointFromHumidity(tempC: number, rh: number): number {
+	const a = 17.625;
+	const b = 243.04;
+	const gamma = Math.log(Math.min(100, Math.max(1, rh)) / 100) + (a * tempC) / (b + tempC);
+
+	return (b * gamma) / (a - gamma);
+}
+
 /**
  * Wet-bulb temperature (°C) from the temperature, the relative humidity (%) and the pressure
- * (hPa): the temperature a wet thermometer would show. It is found from the psychrometer
- * equation, so the lower pressure at height is accounted for.
+ * (hPa), from the psychrometer equation, so the lower pressure at height is accounted for.
  */
 export function wetBulb(tempC: number, rh: number, pressureHpa = 1013.25): number {
 	const vapour = (Math.min(100, Math.max(1, rh)) / 100) * saturation(tempC);
@@ -189,7 +241,7 @@ export function wetBulb(tempC: number, rh: number, pressureHpa = 1013.25): numbe
 }
 
 /**
- * How far melting snow cools the air under it, as metres of lowering of the snow level, for a
+ * How far melting snow cools the air under it, as metres of lowering of the levels, for a
  * precipitation of `rate` mm per hour: 60 m at 0.5, 100 m at 1, 170 m at 2, 240 m at 3.5,
  * 280 m at 5, 340 m at 10 (Minder et al. 2011; NWS: 150 – 450 m for heavy precipitation).
  */
@@ -202,20 +254,9 @@ export function settlingWetBulb(rate: number): number {
 	return -0.5 + 1.0 * (1 - Math.exp(-Math.max(0, rate) / 2));
 }
 
-type Point = { z: number; t: number; rh: number; p: number };
-
-/** Dew point (°C) from the temperature and the relative humidity (%), Magnus formula. */
-export function dewPointFromHumidity(tempC: number, rh: number): number {
-	const a = 17.625;
-	const b = 243.04;
-	const gamma = Math.log(Math.min(100, Math.max(1, rh)) / 100) + (a * tempC) / (b + tempC);
-
-	return (b * gamma) / (a - gamma);
-}
-
 /**
- * The Total Totals index, TT = (T850 − T500) + (Td850 − T500), and what it says about snow:
- * the kind of precipitation to expect and a guess of its rate in mm per hour.
+ * The Total Totals index, TT = (T850 − T500) + (Td850 − T500), and what it says: the kind of
+ * precipitation to expect and a guess of its rate in mm per hour.
  */
 export function totalTotals(t850: number, td850: number, t500: number) {
 	const vt = t850 - t500;
@@ -230,7 +271,7 @@ export function totalTotals(t850: number, td850: number, t500: number) {
 				: value < 46
 					? ["Μέτρια αστάθεια: ριπές χιονιού και μπόρες.", 1.5]
 					: value < 52
-						? ["Ασταθής στήλη: έντονες ριπές χιονιού, πιθανό χαλαζόχιονο.", 3]
+						? ["Ασταθής στήλη: έντονες ριπές χιονιού, πιθανά χιονόκοκκοι (graupel).", 3]
 						: ["Πολύ ασταθής στήλη: χιονοθύελλες, ακόμη και κεραυνοί με χιόνι.", 5];
 
 	return { value, vt, ct, category: category as string, rateGuess: rateGuess as number };
@@ -260,6 +301,28 @@ export function iceProbability(tempC: number): number {
 	return 1;
 }
 
+const logistic = (x: number) => 1 / (1 + Math.exp(-x));
+
+/** A chance in words, so that the same wording always means the same range. */
+export function chanceWord(probability: number): string {
+	if (probability >= 0.95) return "σχεδόν βέβαιο";
+	if (probability >= 0.8) return "πολύ πιθανό";
+	if (probability >= 0.6) return "πιθανό";
+	if (probability >= 0.4) return "ενδεχόμενο";
+	if (probability >= 0.2) return "λιγότερο πιθανό";
+	if (probability >= 0.05) return "απίθανο";
+
+	return "πρακτικά αδύνατο";
+}
+
+const KIND_LABEL: Record<PrecipKind, string> = {
+	snow: "Χιόνι",
+	sleet: "Χιονόνερο (βροχή με χιόνι)",
+	rain: "Βροχή ή ψιλόβροχο",
+	freezingRain: "Παγωμένη βροχή ή ψιλόβροχο",
+	icePellets: "Παγοκόκκοι (ice pellets)",
+};
+
 const monthName = [
 	"",
 	"Ιανουάριο",
@@ -276,39 +339,41 @@ const monthName = [
 	"Δεκέμβριο",
 ];
 
-/** How much harder snow is at `target` metres in this month: 0 – 5 steps, and why. */
-function seasonSteps(
+/** A remark about the season at `target` metres, for the middle latitudes of the northern hemisphere. */
+function seasonRemark(
 	month: number | undefined,
 	target: number,
-): { steps: number; reason?: string } {
-	if (!month || month < 1 || month > 12) return { steps: 0 };
+): { text: string; steps: number } | undefined {
+	if (!month || month < 1 || month > 12) return undefined;
 
 	const name = monthName[month];
 
 	if ([6, 7, 8].includes(month) && target < 2500) {
 		return {
-			steps: 5,
-			reason: `Τον ${name} δεν χιονίζει σε αυτό το υψόμετρο: ακόμη και στα ψηλότερα βουνά της χώρας το χιόνι το καλοκαίρι είναι εξαιρετικά σπάνιο.`,
+			text: `Τον ${name} το χιόνι σε αυτό το υψόμετρο είναι σχεδόν ανύπαρκτο στα μέσα γεωγραφικά πλάτη: αν οι τιμές που δόθηκαν είναι σωστές, πρόκειται για εξαιρετικά σπάνιο φαινόμενο.`,
+			steps: 2,
 		};
 	}
 
 	if ([5, 9].includes(month) && target < 1500) {
-		return { steps: 2, reason: `Τον ${name} το χιόνι κάτω από τα 1.500 m είναι πολύ σπάνιο.` };
+		return { text: `Τον ${name} το χιόνι κάτω από τα 1.500 m είναι πολύ σπάνιο.`, steps: 1 };
 	}
 
 	if ([4, 10].includes(month) && target < 1000) {
 		return {
+			text: `Τον ${name} το χιόνι κάτω από τα 1.000 m είναι σπάνιο: το έδαφος και η θάλασσα είναι ακόμη ζεστά.`,
 			steps: 1,
-			reason: `Τον ${name} το χιόνι κάτω από τα 1.000 m είναι σπάνιο: το έδαφος και η θάλασσα είναι ακόμη ζεστά.`,
 		};
 	}
 
 	if ([3, 11].includes(month) && target < 300) {
-		return { steps: 0, reason: `Τον ${name} το χιόνι στα πεδινά είναι λιγότερο συχνό.` };
+		return { text: `Τον ${name} το χιόνι στα πεδινά είναι λιγότερο συχνό.`, steps: 0 };
 	}
 
-	return { steps: 0 };
+	return undefined;
 }
+
+type Point = { z: number; t: number; rh: number; p: number };
 
 // The lowest height where `value(point)` goes from above `threshold` to at or below it. Below
 // the lowest point the profile is taken as it is, above the highest it keeps cooling at LAPSE.
@@ -337,14 +402,50 @@ function crossing(
 	return { z: top.z + (value(top) - threshold) / LAPSE, atSurface: false };
 }
 
+// The value of a profile at a height: straight lines between the points, the standard lapse
+// rate beyond them.
+function valueAt(points: Point[], z: number, value: (point: Point) => number): number {
+	const first = points[0];
+	const last = points[points.length - 1];
+
+	if (z <= first.z) return value(first) + (first.z - z) * LAPSE;
+	if (z >= last.z) return value(last) - (z - last.z) * LAPSE;
+
+	for (let i = 1; i < points.length; i += 1) {
+		if (z <= points[i].z) {
+			const a = points[i - 1];
+			const b = points[i];
+			const span = b.z - a.z;
+
+			return span <= 0 ? value(b) : value(a) + ((value(b) - value(a)) * (z - a.z)) / span;
+		}
+	}
+
+	return value(last);
+}
+
 type Given = { name: string; z: number; t: number };
 
-// The coldest, deepest guess for how a layer of air cools with height in the lower atmosphere,
-// used where the surface or 925 hPa value is missing: taken from the layer above when it is
-// known, otherwise the standard 6.5 K/km.
+// The cooling rate to use below the lowest level given: that of the layer above it when it is
+// known (a steep column above means a steep one below), within sensible limits.
 const sensibleLapse = (kPerKm: number) => Math.min(8, Math.max(4.5, kPerKm)) / 1000;
 
-export function estimateSnowLevel(input: SnowInput): SnowResult {
+const GROUPS: { label: string; keys: (keyof SnowInput)[] }[] = [
+	{ label: "Θερμοκρασία επιφάνειας", keys: ["t2m"] },
+	{ label: "Υγρασία επιφάνειας", keys: ["td2m", "rh2m"] },
+	{ label: "Θερμοκρασία 925 hPa", keys: ["t925"] },
+	{ label: "Θερμοκρασία 850 hPa", keys: ["t850"] },
+	{ label: "Υγρασία 850 hPa", keys: ["rh850"] },
+	{ label: "Θερμοκρασία και υγρασία 700 hPa", keys: ["t700", "rh700"] },
+	{ label: "Θερμοκρασία 500 hPa", keys: ["t500"] },
+	{ label: "Γεωδυναμικά ύψη", keys: ["z850", "z500"] },
+	{ label: "Υετός", keys: ["precipitation"] },
+	{ label: "Άνεμος", keys: ["windDirection", "windSpeedKmh"] },
+	{ label: "Ώρα", keys: ["hour"] },
+	{ label: "Ημερομηνία", keys: ["month"] },
+];
+
+export function estimateSnowLevel(input: SnowInput, measuring = false): SnowResult {
 	const errors: string[] = [];
 	const check = (name: string, value: number | undefined, min: number, max: number, unit = "") => {
 		if (finite(value) && (value < min || value > max)) {
@@ -371,13 +472,13 @@ export function estimateSnowLevel(input: SnowInput): SnowResult {
 		check(name, value, 0, 100, "%");
 	}
 
-	check("Γεωδυναμικό 850 hPa", input.z850, 50, 250, " dam");
-	check("Γεωδυναμικό 500 hPa", input.z500, 400, 650, " dam");
+	check("Γεωδυναμικό ύψος 850 hPa", input.z850, 50, 250, " dam");
+	check("Γεωδυναμικό ύψος 500 hPa", input.z500, 400, 650, " dam");
 	check("Κατεύθυνση ανέμου", input.windDirection, 0, 360, "°");
 	check("Ένταση ανέμου", input.windSpeedKmh, 0, 300, " km/h");
 	check("Υετός", input.precipitation, 0, 200, " mm/ώρα");
 	check("Ώρα", input.hour, 0, 24);
-	check("Υψόμετρο σημείου", input.surfaceElevation, -100, 3000, " m");
+	check("Υψόμετρο των τιμών επιφάνειας", input.surfaceElevation, -100, 3000, " m");
 	check("Υψόμετρο που σε ενδιαφέρει", input.targetElevation, -100, 3000, " m");
 
 	if (finite(input.td2m) && finite(input.t2m) && input.td2m > input.t2m + 0.5) {
@@ -385,7 +486,13 @@ export function estimateSnowLevel(input: SnowInput): SnowResult {
 	}
 
 	const temps = { 925: input.t925, 850: input.t850, 700: input.t700, 500: input.t500 };
-	const coverage = Object.values(temps).filter(finite).length + (finite(input.t2m) ? 1 : 0);
+	const soundingUsable = (
+		input.sounding?.filter((s) => finite(s.z) && finite(s.t) && finite(s.p)) ?? []
+	).length;
+	const useSounding = soundingUsable >= 6;
+	const coverage = useSounding
+		? 5
+		: Object.values(temps).filter(finite).length + (finite(input.t2m) ? 1 : 0);
 
 	if (coverage === 0) {
 		errors.push("Χρειάζεται τουλάχιστον μία θερμοκρασία (στα 2 m ή σε κάποιο επίπεδο πίεσης).");
@@ -393,11 +500,22 @@ export function estimateSnowLevel(input: SnowInput): SnowResult {
 
 	if (errors.length > 0) return { ok: false, errors };
 
-	const surfaceZ = finite(input.surfaceElevation) ? input.surfaceElevation : 0;
+	const sounding = useSounding
+		? [...(input.sounding ?? [])]
+				.filter((s) => finite(s.z) && finite(s.t) && finite(s.p) && s.p >= 300)
+				.sort((a, b) => a.z - b.z)
+		: [];
+
+	const surfaceZ = finite(input.surfaceElevation)
+		? input.surfaceElevation
+		: useSounding
+			? Math.max(-100, sounding[0].z)
+			: 0;
 	const target = finite(input.targetElevation) ? input.targetElevation : surfaceZ;
 	const givenRate = finite(input.precipitation) ? input.precipitation : undefined;
+	const month = finite(input.month) ? Math.round(input.month) : undefined;
 
-	// instability: the dew point at 850 hPa comes from the humidity given, or is taken as for a day with precipitation
+	// ---- instability ---------------------------------------------------------------------
 	const tt =
 		finite(input.t850) && finite(input.t500)
 			? totalTotals(
@@ -412,11 +530,11 @@ export function estimateSnowLevel(input: SnowInput): SnowResult {
 	const precipitating = rate > 0;
 	// the estimate is for a day with precipitation, so the air near it is close to saturated
 	const assumedRh = rate >= 2 ? 95 : 92;
+
 	const z850Given = finite(input.z850) ? input.z850 * 10 : undefined;
 	const z500Given = finite(input.z500) ? input.z500 * 10 : undefined;
-	const month = finite(input.month) ? Math.round(input.month) : undefined;
 
-	// ---- heights of the pressure levels -------------------------------------------------
+	// ---- heights of the pressure levels --------------------------------------------------
 	const meanOr = (a: number | undefined, b: number | undefined, fallback: number) => {
 		const known = [a, b].filter(finite);
 
@@ -433,13 +551,15 @@ export function estimateSnowLevel(input: SnowInput): SnowResult {
 	const z500 = z500Given ?? z700 + thickness(meanOr(input.t700, input.t500, -14), 700, 500);
 	const heights = { 925: z925, 850: z850, 700: z700, 500: z500 };
 
-	// ---- humidity -----------------------------------------------------------------------
+	// ---- humidity ------------------------------------------------------------------------
 	const surfaceRh = finite(input.rh2m)
 		? input.rh2m
 		: finite(input.td2m) && finite(input.t2m)
 			? humidityFromDewPoint(input.t2m, Math.min(input.td2m, input.t2m))
 			: undefined;
-	const anyRh = finite(surfaceRh) || finite(input.rh850) || finite(input.rh700);
+	const soundingHasHumidity = sounding.some((s) => finite(s.rh) || finite(s.td));
+	const anyRh =
+		finite(surfaceRh) || finite(input.rh850) || finite(input.rh700) || soundingHasHumidity;
 
 	const rhAt = (level: 925 | 850 | 700 | 500): number => {
 		if (level === 850 && finite(input.rh850)) return input.rh850;
@@ -448,51 +568,62 @@ export function estimateSnowLevel(input: SnowInput): SnowResult {
 		return assumedRh;
 	};
 
-	// ---- what was really given, to check it ----------------------------------------------
+	// ---- what was really given, to check it -----------------------------------------------
 	const given: Given[] = [];
 
-	if (finite(input.t2m)) given.push({ name: "την επιφάνεια", z: surfaceZ, t: input.t2m });
+	if (finite(input.t2m)) given.push({ name: "επιφάνεια", z: surfaceZ, t: input.t2m });
 
 	for (const level of [925, 850, 700, 500] as const) {
 		const t = temps[level];
 
-		if (finite(t)) given.push({ name: `τα ${level} hPa`, z: heights[level], t });
+		if (finite(t)) given.push({ name: `${level} hPa`, z: heights[level], t });
 	}
 
 	given.sort((a, b) => a.z - b.z);
 
-	// ---- the profile --------------------------------------------------------------------
+	// ---- the profile -----------------------------------------------------------------------
 	const points: Point[] = [];
 
-	for (const level of [925, 850, 700, 500] as const) {
-		const t = temps[level];
+	if (useSounding) {
+		for (const s of sounding) {
+			const rh = finite(s.rh)
+				? s.rh
+				: finite(s.td)
+					? humidityFromDewPoint(s.t, Math.min(s.td, s.t))
+					: assumedRh;
 
-		if (finite(t)) {
-			points.push({ z: heights[level], t, rh: rhAt(level), p: PRESSURE[level] });
+			points.push({ z: s.z, t: s.t, rh, p: s.p });
 		}
-	}
-
-	if (finite(input.t2m)) {
-		points.push({
-			z: surfaceZ,
-			t: input.t2m,
-			rh: surfaceRh ?? assumedRh,
-			p: pressureAtHeight(surfaceZ),
-		});
 	} else {
-		// no surface value: the lowest level given is carried down to the surface, cooling at the
-		// rate of the layer above it when that is known (a steep column above means a steep one below)
-		const sorted = [...points].sort((a, b) => a.z - b.z);
-		const lowest = sorted[0];
-		const next = sorted[1];
-		const lapse = next ? sensibleLapse(((lowest.t - next.t) / (next.z - lowest.z)) * 1000) : LAPSE;
+		for (const level of [925, 850, 700, 500] as const) {
+			const t = temps[level];
 
-		points.push({
-			z: surfaceZ,
-			t: lowest.t + (lowest.z - surfaceZ) * lapse,
-			rh: lowest.rh,
-			p: pressureAtHeight(surfaceZ),
-		});
+			if (finite(t)) points.push({ z: heights[level], t, rh: rhAt(level), p: PRESSURE[level] });
+		}
+
+		if (finite(input.t2m)) {
+			points.push({
+				z: surfaceZ,
+				t: input.t2m,
+				rh: surfaceRh ?? assumedRh,
+				p: pressureAtHeight(surfaceZ),
+			});
+		} else {
+			// no surface value: the lowest level given is carried down to the surface
+			const sorted = [...points].sort((a, b) => a.z - b.z);
+			const lowest = sorted[0];
+			const next = sorted[1];
+			const lapse = next
+				? sensibleLapse(((lowest.t - next.t) / (next.z - lowest.z)) * 1000)
+				: LAPSE;
+
+			points.push({
+				z: surfaceZ,
+				t: lowest.t + (lowest.z - surfaceZ) * lapse,
+				rh: lowest.rh,
+				p: pressureAtHeight(surfaceZ),
+			});
+		}
 	}
 
 	points.sort((a, b) => a.z - b.z);
@@ -500,9 +631,9 @@ export function estimateSnowLevel(input: SnowInput): SnowResult {
 	// levels below the surface (a high place with a low model level) do not count
 	const profile = points.filter((point, index) => index === 0 || point.z > surfaceZ);
 	const wetOf = (point: Point) => wetBulb(point.t, point.rh, point.p);
+	const tempOf = (point: Point) => point.t;
 
 	// ---- settling limit ------------------------------------------------------------------
-	const settle = settlingWetBulb(rate);
 	const groundWarmth = month
 		? (({ 10: -0.5, 11: -0.25, 3: -0.25, 4: -0.5, 5: -0.8, 9: -0.8 } as Record<number, number>)[
 				month
@@ -510,30 +641,36 @@ export function estimateSnowLevel(input: SnowInput): SnowResult {
 		: 0;
 	const daytime = finite(input.hour) && input.hour >= 9 && input.hour < 17;
 	const sunWarmth = daytime ? -0.2 / (1 + rate) : 0;
-	const settleLimit = settle + groundWarmth + sunWarmth;
+	const settleLimit = settlingWetBulb(rate) + groundWarmth + sunWarmth;
 
 	// the heights, for a column that is `coolK` colder all the way up
 	const evaluate = (coolK: number) => {
 		const column =
 			coolK === 0 ? profile : profile.map((point) => ({ ...point, t: point.t - coolK }));
-		const freezing = crossing(column, (p) => p.t, 0);
-		const wet = crossing(column, wetOf, SNOW_WET_BULB);
+		const freezing = crossing(column, tempOf, 0);
+		const snow = crossing(column, wetOf, SNOW_WET_BULB);
+		const mid = crossing(column, wetOf, MID_WET_BULB);
+		const rain = crossing(column, wetOf, RAIN_WET_BULB);
 		const meanRh = column.reduce((sum, p) => sum + p.rh, 0) / column.length;
-		const fromFreezing = freezing.z - (FREEZING_TO_SNOW_M + (meanRh < 70 ? 50 : 0));
+		const fromFreezing = freezing.z - (FREEZING_TO_MID_M + (meanRh < 70 ? 50 : 0));
 		const weightWet = anyRh ? 0.7 : 0.4;
 
 		return {
 			freezing,
-			wet,
+			snow,
+			mid,
+			rain,
 			fromFreezing,
-			base: weightWet * wet.z + (1 - weightWet) * fromFreezing,
+			weightWet,
+			// the two ways of finding the middle of the sleet band, weighed; the difference moves all three levels
+			disagreement: (1 - weightWet) * (fromFreezing - mid.z),
 			settling: crossing(column, wetOf, settleLimit),
 		};
 	};
 
 	const now = evaluate(0);
 
-	// ---- corrections, each rounded to 25 m so that they read like a forecaster's ---------
+	// ---- corrections, each rounded to 25 m -----------------------------------------------
 	const adjustments: Adjustment[] = [];
 	let shift = 0;
 
@@ -550,7 +687,7 @@ export function estimateSnowLevel(input: SnowInput): SnowResult {
 		adjust(
 			"Ένταση υετού",
 			-meltingCooling(rate),
-			"Το χιόνι που λιώνει ψύχει τον αέρα από κάτω του: όσο πιο έντονος ο υετός, τόσο χαμηλότερα πέφτει το όριο.",
+			"Το χιόνι που λιώνει ψύχει τον αέρα από κάτω του: όσο εντονότερος ο υετός, τόσο χαμηλότερα κατεβαίνουν τα όρια.",
 		);
 	}
 
@@ -558,7 +695,7 @@ export function estimateSnowLevel(input: SnowInput): SnowResult {
 		adjust(
 			"Αστάθεια (δείκτης TT)",
 			-(tt.value >= 54 ? 75 : tt.value >= 50 ? 50 : 25),
-			`Με TT ${fmt(tt.value, 0)} ο υετός έρχεται σε έντονες ριπές, πιο δυνατές από τον μέσο ρυθμό που έδωσες, και το χιόνι που λιώνει ψύχει περισσότερο τον αέρα.`,
+			`Με TT ${fmt(tt.value, 0)} ο υετός έρχεται σε έντονες ριπές, ισχυρότερες από τον μέσο ρυθμό που δόθηκε, και το χιόνι που λιώνει ψύχει περισσότερο τον αέρα.`,
 		);
 	}
 
@@ -568,7 +705,7 @@ export function estimateSnowLevel(input: SnowInput): SnowResult {
 		adjust(
 			"Ώρα της ημέρας",
 			50 * Math.cos(((input.hour - 15) * 2 * Math.PI) / 24) * damp,
-			"Με ασθενή υετό, το απόγευμα η επιφάνεια ζεσταίνεται και το όριο ανεβαίνει λίγο· τη νύχτα κατεβαίνει.",
+			"Με ασθενή υετό, το απόγευμα η επιφάνεια ζεσταίνεται και τα όρια ανεβαίνουν λίγο· τη νύχτα κατεβαίνουν.",
 		);
 	}
 
@@ -580,25 +717,32 @@ export function estimateSnowLevel(input: SnowInput): SnowResult {
 				"Μεταφορά αέρα (τάση)",
 				-Math.min(75, input.windSpeedKmh * 1.5) * Math.sign(toward),
 				toward > 0
-					? "Ψυχρός αέρας από βορρά ή ανατολή: το όριο τείνει να κατέβει ακόμη."
-					: "Ζεστός αέρας από νότο ή δύση: το όριο τείνει να ανέβει.",
+					? "Ψυχρός αέρας από βορρά ή ανατολή: τα όρια τείνουν να κατέβουν ακόμη."
+					: "Ζεστός αέρας από νότο ή δύση: τα όρια τείνουν να ανέβουν.",
 			);
 		}
 	}
 
-	const snowRaw = now.base + shift;
-	const snowAtSurface = now.wet.atSurface && snowRaw <= surfaceZ;
+	// every level moves by the same amount: the blend of the two methods, then the corrections
+	const total = now.disagreement + shift;
+	const snowRaw = now.snow.z + total;
+	const rainRaw = now.rain.z + total;
+	const midRaw = now.mid.z + total;
+	const snowAtSurface = now.snow.atSurface && snowRaw <= surfaceZ;
 	const snowLevel = Math.max(surfaceZ, snowRaw);
+	const rainLevel = Math.max(surfaceZ, rainRaw);
 
 	// settling uses the same cooling and trend, but not the time of day (it is in its limit)
-	const settleShift = adjustments
-		.filter((adjustment) => adjustment.label !== "Ώρα της ημέρας")
-		.reduce((sum, adjustment) => sum + adjustment.meters, 0);
+	const settleShift =
+		now.disagreement +
+		adjustments
+			.filter((adjustment) => adjustment.label !== "Ώρα της ημέρας")
+			.reduce((sum, adjustment) => sum + adjustment.meters, 0);
 	const accumulationRaw = now.settling.z + settleShift;
 	const accumulationAtSurface = now.settling.atSurface && accumulationRaw <= surfaceZ;
 	const accumulationLevel = Math.max(snowLevel, accumulationRaw, surfaceZ);
 
-	// ---- is it possible at all? ----------------------------------------------------------
+	// ---- is it possible at all? ------------------------------------------------------------
 	const issues: Issue[] = [];
 	const issue = (severity: Issue["severity"], text: string) => issues.push({ severity, text });
 
@@ -610,34 +754,34 @@ export function estimateSnowLevel(input: SnowInput): SnowResult {
 		if (km <= 0) continue;
 
 		const gamma = (low.t - high.t) / km;
-		const surfaceLayer = i === 1 && low.name === "την επιφάνεια";
-		const label = `Ανάμεσα σε ${low.name} και ${high.name}`;
+		const surfaceLayer = i === 1 && low.name === "επιφάνεια";
+		const layer = `Στο στρώμα ${low.name}–${high.name}`;
 
 		if (gamma > (surfaceLayer ? 12 : 9.8)) {
 			issue(
 				"error",
-				`${label} η θερμοκρασία πέφτει ${fmt(gamma)} °C ανά km, πάνω από το όριο της ξηρής αδιαβατικής (9,8 °C/km): δεν γίνεται στη φύση.`,
+				`${layer} η θερμοκρασία πέφτει ${fmt(gamma)} °C ανά km, περισσότερο από την ξηρή αδιαβατική (9,8 °C/km). Αυτό δεν συμβαίνει στην ατμόσφαιρα.`,
 			);
 		} else if (gamma > (surfaceLayer ? 9.8 : 8.5)) {
 			issue(
 				"warning",
 				surfaceLayer
-					? `${label} η πτώση είναι ${fmt(gamma)} °C/km, πάνω από την ξηρή αδιαβατική: γίνεται μόνο με έντονη ηλιακή θέρμανση του εδάφους.`
-					: `${label} η πτώση είναι ${fmt(gamma)} °C/km, σχεδόν ξηρή αδιαβατική: πολύ σπάνιο και μόνο σε έντονη αστάθεια.`,
+					? `${layer} η πτώση είναι ${fmt(gamma)} °C/km και ξεπερνά την ξηρή αδιαβατική: συμβαίνει μόνο με έντονη ηλιακή θέρμανση του εδάφους.`
+					: `${layer} η πτώση είναι ${fmt(gamma)} °C/km και πλησιάζει την ξηρή αδιαβατική: σπάνιο και μόνο με έντονη αστάθεια.`,
 			);
 		}
 
-		// aloft the column is rarely stable in a system that gives precipitation
+		// aloft the column is rarely stable where there is precipitation
 		if (low.z >= z850 - 100 && !surfaceLayer) {
 			if (km >= 2 && gamma < 1.6) {
 				issue(
 					"error",
-					`${label} η στήλη είναι σχεδόν ισόθερμη (${fmt(gamma)} °C/km) σε βάθος ${fmt(km)} km: δεν συμβαίνει σε σύστημα που δίνει υετό. Έλεγξε τις τιμές.`,
+					`${layer} (βάθος ${fmt(km)} km) η θερμοκρασία σχεδόν δεν αλλάζει με το ύψος (${fmt(gamma)} °C/km). Μια τέτοια στήλη δεν υπάρχει όταν υπάρχει υετός. Έλεγξε τις τιμές.`,
 				);
 			} else if (gamma < (km >= 2 ? 3.5 : 1.5)) {
 				issue(
 					"warning",
-					`${label} η πτώση είναι μόλις ${fmt(gamma)} °C/km: εξαιρετικά σταθερή στήλη, πολύ ασυνήθιστη για υετό. Συνήθως είναι 5–7 °C/km.`,
+					`${layer} η πτώση είναι μόλις ${fmt(gamma)} °C/km: εξαιρετικά σταθερή στήλη, πολύ ασυνήθιστη όταν υπάρχει υετός (συνήθως 5–7 °C/km).`,
 				);
 			}
 		}
@@ -650,7 +794,7 @@ export function estimateSnowLevel(input: SnowInput): SnowResult {
 		if (input.t500 > wanted[0] + 6) {
 			issue(
 				"warning",
-				`Με ${fmt(input.t850 as number)} °C στα 850 hPa, στα 500 hPa θα περίμενες περίπου ${fmt(wanted[1], 0)} έως ${fmt(wanted[0], 0)} °C· έδωσες ${fmt(input.t500 as number)} °C.`,
+				`Με ${fmt(input.t850)} °C στα 850 hPa, η θερμοκρασία στα 500 hPa είναι συνήθως ${fmt(wanted[1], 0)} έως ${fmt(wanted[0], 0)} °C· δόθηκαν ${fmt(input.t500)} °C.`,
 			);
 		}
 	}
@@ -662,14 +806,13 @@ export function estimateSnowLevel(input: SnowInput): SnowResult {
 		finite(input.t500)
 	) {
 		const impliedMean = (z500Given - z850Given) / (R_OVER_G * Math.log(850 / 500)) - 273.15;
-		const givenMean =
-			meanOr(input.t850, input.t500, 0) * 0.5 +
-			(finite(input.t700) ? input.t700 : meanOr(input.t850, input.t500, 0)) * 0.5;
+		const ends = (input.t850 + input.t500) / 2;
+		const givenMean = finite(input.t700) ? (ends + input.t700) / 2 : ends;
 
 		if (Math.abs(impliedMean - givenMean) > 5) {
 			issue(
 				"warning",
-				`Τα γεωδυναμικά ύψη δείχνουν μέση θερμοκρασία ${Math.round(impliedMean)} °C στο στρώμα 850–500 hPa, ενώ οι θερμοκρασίες που έδωσες ${Math.round(givenMean)} °C: δεν ταιριάζουν.`,
+				`Τα γεωδυναμικά ύψη δείχνουν μέση θερμοκρασία ${fmt(impliedMean, 0)} °C στο στρώμα 850–500 hPa, ενώ οι θερμοκρασίες που δόθηκαν δίνουν ${fmt(givenMean, 0)} °C: δεν ταιριάζουν.`,
 			);
 		}
 	}
@@ -684,14 +827,19 @@ export function estimateSnowLevel(input: SnowInput): SnowResult {
 	if (month && [6, 7, 8].includes(month) && finite(input.t850) && input.t850 < 0) {
 		issue(
 			"warning",
-			`Τον ${monthName[month]}, ${fmt(input.t850 as number)} °C στα 850 hPa πάνω από την Ελλάδα είναι σχεδόν πρωτοφανές. Έλεγξε την ημερομηνία και τις τιμές.`,
+			`Τον ${monthName[month]}, ${fmt(input.t850)} °C στα 850 hPa είναι σχεδόν πρωτοφανές στα μέσα γεωγραφικά πλάτη. Έλεγξε την ημερομηνία και τις τιμές.`,
 		);
 	}
 
-	// ---- ice in the cloud ----------------------------------------------------------------
-	const aloft = [input.t850, input.t700, input.t500].filter(finite);
+	const impossible = issues.some((entry) => entry.severity === "error");
+	const unusual = issues.filter((entry) => entry.severity === "warning").length;
+
+	// ---- ice in the cloud ------------------------------------------------------------------
+	const aloft = useSounding
+		? sounding.filter((s) => s.p <= 850).map((s) => s.t)
+		: [input.t850, input.t700, input.t500].filter(finite);
 	const coldest = aloft.length > 0 ? Math.min(...aloft) : undefined;
-	const hasUpper = finite(input.t700) || finite(input.t500);
+	const hasUpper = useSounding || finite(input.t700) || finite(input.t500);
 	const ice =
 		coldest !== undefined && hasUpper
 			? (() => {
@@ -700,7 +848,7 @@ export function estimateSnowLevel(input: SnowInput): SnowResult {
 						probability < 0.2
 							? "Σχεδόν καθόλου πάγος στα νέφη: ψιλόβροχο ή παγωμένο ψιλόβροχο, όχι χιόνι."
 							: probability < 0.6
-								? "Δύσκολος σχηματισμός χιονιού: τα νέφη συχνά δεν έχουν πάγο."
+								? "Δύσκολος σχηματισμός χιονιού: συχνά τα νέφη δεν έχουν πάγο."
 								: probability < 0.85
 									? "Ο πάγος στα νέφη είναι πιθανός."
 									: "Άφθονος πάγος στα νέφη: ευνοείται το χιόνι.";
@@ -709,76 +857,143 @@ export function estimateSnowLevel(input: SnowInput): SnowResult {
 				})()
 			: null;
 
-	// ---- how hard is snow at the height that matters -------------------------------------
-	const spreadBase =
-		450 -
-		60 * coverage +
-		(anyRh ? -25 : 25) -
-		(finite(input.z850) || finite(input.z500) ? 10 : 0) -
-		(precipitating ? 10 : 0);
-	const impossible = issues.some((entry) => entry.severity === "error");
-	const unusual = issues.filter((entry) => entry.severity === "warning").length;
+	// ---- how sure ----------------------------------------------------------------------
 	const spread = Math.min(
 		500,
 		Math.max(
 			100,
-			spreadBase +
-				0.4 * Math.abs(now.fromFreezing - now.wet.z) +
+			450 -
+				60 * coverage +
+				(anyRh ? -25 : 25) -
+				(finite(input.z850) || finite(input.z500) || useSounding ? 10 : 0) -
+				(precipitating ? 10 : 0) +
+				0.4 * Math.abs(now.fromFreezing - now.mid.z) +
 				40 * unusual +
 				(impossible ? 120 : 0),
 		),
 	);
 
-	const reasons: string[] = [];
-	let step: number;
+	// ---- what falls at the target height ----------------------------------------------------
+	// the corrections move the levels, which is the same as reading the profile higher up
+	const lookup = target - total;
+	const twTarget = valueAt(profile, lookup, wetOf);
+	const tTarget = valueAt(profile, lookup, tempOf);
 
-	if (target >= accumulationLevel) {
-		step = 0;
-		reasons.push(
-			`Το υψόμετρο που σε ενδιαφέρει (${Math.round(target)} m) είναι πάνω από την αρχή της χιονοστρώσης (${roundTo(accumulationLevel, 50)} m).`,
-		);
-	} else if (target >= snowLevel) {
-		step = 1;
-		reasons.push(
-			`Στα ${Math.round(target)} m πέφτει χιόνι (το όριο είναι ${roundTo(snowLevel, 50)} m), αλλά η χιονοστρώση αρχίζει από ${roundTo(accumulationLevel, 50)} m.`,
-		);
-	} else {
-		const distance = snowLevel - target;
-		const ratio = distance / spread;
+	// the uncertainty of the profile (as wet-bulb) and of the phase change itself add up
+	const scale = Math.hypot(0.35, spread * 0.0055 * 0.4);
+	const cdf = (x: number) => logistic(x / scale);
 
-		step = ratio <= 0.5 ? 2 : ratio <= 1.2 ? 3 : ratio <= 2.5 ? 4 : 5;
-		reasons.push(
-			`Το όριο χιονόπτωσης είναι γύρω στα ${roundTo(snowLevel, 50)} m, δηλαδή ${roundTo(distance, 25)} m πάνω από το υψόμετρο που σε ενδιαφέρει (${Math.round(target)} m).`,
-		);
+	let pSnow = cdf(SNOW_WET_BULB - twTarget);
+	let pRain = 1 - cdf(RAIN_WET_BULB - twTarget);
+	let pSleet = Math.max(0, 1 - pSnow - pRain);
+
+	// without ice in the cloud the precipitation is liquid
+	const pIce = ice ? ice.probability : 1;
+	const noIce = (pSnow + pSleet) * (1 - pIce);
+
+	pSnow *= pIce;
+	pSleet *= pIce;
+
+	let pFreezing = 0;
+	let pPellets = 0;
+	const colderThanFreezing = tTarget <= 0.5;
+
+	if (colderThanFreezing) pFreezing += noIce;
+	else pRain += noIce;
+
+	// a warm layer above cold ground: the snow melts and freezes again
+	let warmMax = 0;
+
+	for (const point of profile) {
+		if (point.z > lookup && point.z <= lookup + 3000 && point.t > warmMax) warmMax = point.t;
 	}
 
-	// what the snowfalls of Athens had in common (Meteoclub): T850 of -5.5 °C or lower, T500 of -27 to -32 °C
-	if (finite(input.t850) && target <= 700) {
-		const equivalent = input.t850 + 5.5 * (Math.max(0, target) / 1000);
-		const empirical =
-			equivalent > -3
-				? 5
-				: equivalent > -4.5
-					? 4
-					: equivalent > -5.5
+	const warmWeight = colderThanFreezing ? Math.min(1, Math.max(0, (warmMax - 0.5) / 2.5)) : 0;
+
+	if (warmWeight > 0) {
+		const moved = (pSnow + pSleet) * warmWeight;
+		const freezingShare = Math.min(1, Math.max(0, (warmMax - 1.5) / 2));
+
+		pSnow *= 1 - warmWeight;
+		pSleet *= 1 - warmWeight;
+		pPellets += moved * (1 - freezingShare);
+		pFreezing += moved * freezingShare;
+	}
+
+	const sum = pSnow + pSleet + pRain + pFreezing + pPellets || 1;
+	const raw: Record<PrecipKind, number> = {
+		snow: pSnow / sum,
+		sleet: pSleet / sum,
+		rain: pRain / sum,
+		freezingRain: pFreezing / sum,
+		icePellets: pPellets / sum,
+	};
+
+	// rounded to 5%, and made to add up to 100
+	const rounded = (Object.keys(raw) as PrecipKind[]).map((kind) => ({
+		kind,
+		percent: Math.round((raw[kind] * 100) / 5) * 5,
+	}));
+	const roundedSum = rounded.reduce((total, item) => total + item.percent, 0);
+
+	if (roundedSum !== 100) {
+		const biggest = [...rounded].sort((a, b) => raw[b.kind] - raw[a.kind])[0];
+
+		biggest.percent += 100 - roundedSum;
+	}
+
+	const chances: PrecipChance[] = rounded
+		.map((item) => ({
+			kind: item.kind,
+			label: KIND_LABEL[item.kind],
+			probability: raw[item.kind],
+			percent: item.percent,
+			// the word follows the percentage that is shown, so the two never disagree
+			word: chanceWord(item.percent / 100),
+		}))
+		.filter((item) => item.percent > 0)
+		.sort((a, b) => b.probability - a.probability);
+
+	const settleChance =
+		Math.min(cdf(settleLimit - twTarget), raw.snow + raw.sleet) * (1 - warmWeight);
+
+	// ---- the verdict ---------------------------------------------------------------------
+	const reasons: string[] = [];
+	const snowChance = raw.snow;
+	const remark = seasonRemark(month, target);
+	const physical =
+		snowChance >= 0.9
+			? 0
+			: snowChance >= 0.7
+				? 1
+				: snowChance >= 0.4
+					? 2
+					: snowChance >= 0.15
 						? 3
-						: equivalent > -7
-							? 2
-							: 0;
+						: snowChance >= 0.03
+							? 4
+							: 5;
+	// a season in which snow is rare makes it harder than the numbers alone say
+	const step = Math.min(5, physical + (remark?.steps ?? 0));
 
-		step = Math.max(step, empirical);
+	reasons.push(
+		`Στα ${Math.round(target)} m το υγρό θερμόμετρο υπολογίζεται γύρω στους ${fmt(twTarget)} °C. Το χιόνι είναι το πιθανότερο κάτω από ${fmt(SNOW_WET_BULB)} °C, η βροχή πάνω από ${fmt(RAIN_WET_BULB)} °C, και ανάμεσα είναι χιονόνερο.`,
+	);
 
-		if (empirical >= 3) {
-			reasons.push(
-				`Στις χιονοπτώσεις που έχουν καταγραφεί στην Αθήνα το T850 ήταν πάντα −5,5 °C ή χαμηλότερο· εδώ είναι ${fmt(input.t850 as number)} °C.`,
-			);
-		}
+	if (ice && ice.probability < 0.6) {
+		reasons.push(`Το πιο ψυχρό επίπεδο που δόθηκε είναι ${fmt(ice.coldest)} °C. ${ice.verdict}`);
+	}
+
+	if (warmWeight > 0.05) {
+		reasons.push(
+			`Πάνω από το έδαφος υπάρχει στρώμα με θερμοκρασία έως ${fmt(warmMax)} °C: το χιόνι που πέφτει λιώνει και ξαναπαγώνει κοντά στο έδαφος.`,
+		);
 	}
 
 	if (tt && step <= 3) {
 		if (tt.value >= 46) {
 			reasons.push(
-				`Ο δείκτης TT είναι ${fmt(tt.value, 0)}: ασταθής στήλη. Οι ριπές χιονιού στρώνουν και κατεβάζουν το όριο πιο εύκολα.`,
+				`Ο δείκτης TT είναι ${fmt(tt.value, 0)}: ασταθής στήλη. Οι ριπές χιονιού στρώνουν και κατεβάζουν τα όρια πιο εύκολα.`,
 			);
 		} else if (tt.value < 30) {
 			reasons.push(
@@ -787,50 +1002,31 @@ export function estimateSnowLevel(input: SnowInput): SnowResult {
 		}
 	}
 
-	if (finite(input.t500) && target <= 400) {
-		const extra = input.t500 > -17 ? 2 : input.t500 > -22 ? 1 : 0;
-
-		if (extra > 0) {
-			step += extra;
-			reasons.push(
-				`Στα 500 hPa ο αέρας είναι ζεστός για χιόνι στα πεδινά (${fmt(input.t500 as number)} °C): στις χιονοπτώσεις της Αθήνας ήταν από −27 έως −32 °C. Αυτό σημαίνει ότι η ψυχρή στρώση είναι ρηχή.`,
-			);
-		}
-	}
-
-	if (ice && ice.probability < 0.6) {
-		step += ice.probability < 0.2 ? 2 : 1;
-		reasons.push(`Το πιο ψυχρό επίπεδο που έδωσες είναι ${fmt(ice.coldest)} °C. ${ice.verdict}`);
-	}
-
-	const season = seasonSteps(month, target);
-
-	if (season.reason) {
-		step += season.steps;
-		reasons.push(season.reason);
-	}
+	if (remark) reasons.push(remark.text);
 
 	if (impossible) {
-		step = 5;
 		reasons.unshift(
-			"Οι τιμές που έδωσες δεν μπορούν να ισχύουν μαζί. Το αποτέλεσμα είναι θεωρητικό.",
+			"Οι τιμές που δόθηκαν δεν μπορούν να ισχύουν μαζί. Το αποτέλεσμα είναι θεωρητικό.",
 		);
 	}
 
-	step = Math.min(5, Math.max(0, step));
+	// what it would take: the whole column colder, until snow is the most likely kind at the target
+	let needed: Verdict["needed"] = null;
 
-	// what it would take: the whole column colder, until the snow level is down to the target
-	let needed: Feasibility["needed"] = null;
+	if (!impossible && raw.snow < 0.5) {
+		const wanted = (coolK: number) => {
+			const cooled = evaluate(coolK);
 
-	if (step >= 2 && !impossible && snowRaw > target) {
+			return cooled.snow.z + cooled.disagreement + shift >= target;
+		};
 		let low = 0;
 		let high = 25;
 
-		if (evaluate(high).base + shift <= target) {
+		if (wanted(high)) {
 			for (let i = 0; i < 30; i += 1) {
 				const middle = (low + high) / 2;
 
-				if (evaluate(middle).base + shift <= target) high = middle;
+				if (wanted(middle)) high = middle;
 				else low = middle;
 			}
 
@@ -846,45 +1042,39 @@ export function estimateSnowLevel(input: SnowInput): SnowResult {
 
 	if (needed && needed.coolingK > 0) {
 		reasons.push(
-			`Για να χιονίσει στα ${Math.round(target)} m θα έπρεπε ολόκληρη η στήλη να είναι περίπου ${fmt(needed.coolingK)} °C ψυχρότερη${needed.t850 !== null ? ` (T850 γύρω στους ${fmt(needed.t850)} °C)` : ""}.`,
+			`Για να είναι το χιόνι το πιθανότερο στα ${Math.round(target)} m, ολόκληρη η στήλη θα έπρεπε να είναι περίπου ${fmt(needed.coolingK)} °C ψυχρότερη${needed.t850 !== null ? ` (θερμοκρασία στα 850 hPa γύρω στους ${fmt(needed.t850)} °C)` : ""}.`,
 		);
 	}
 
-	const feasibility: Feasibility = {
-		step,
-		label: impossible ? "Μη ρεαλιστικός συνδυασμός" : FEASIBILITY_LABELS[step],
+	const verdict: Verdict = {
+		step: impossible ? 5 : step,
+		label: impossible
+			? "Μη ρεαλιστικός συνδυασμός τιμών"
+			: `${VERDICT_LABELS[step]}${remark && remark.steps > 0 ? " (ασυνήθιστο για την εποχή)" : ""}`,
 		target: Math.round(target),
 		reasons,
 		needed,
 	};
 
-	// ---- how sure ----------------------------------------------------------------------
+	// ---- confidence, warnings, tips and notes -----------------------------------------------
 	let confidence: Confidence = spread <= 180 ? "good" : spread <= 280 ? "fair" : "low";
 
 	if (unusual > 0 && confidence === "good") confidence = "fair";
 	if (impossible) confidence = "low";
 
-	// ---- warnings, tips and notes ---------------------------------------------------------
 	const warnings: string[] = [];
-	const surfacePoint = profile[0];
+	const warmLayer = warmWeight > 0.3;
 
-	if (
-		surfacePoint.t <= 0.5 &&
-		profile.slice(1).some((point) => point.z < surfacePoint.z + 1500 && wetOf(point) > 1.5)
-	) {
+	if (warmLayer) {
 		warnings.push(
-			"Υπάρχει ζεστό στρώμα πάνω από κρύο έδαφος: κίνδυνος για πάγο, παγωμένη βροχή ή χιονόνερο.",
+			"Υπάρχει ζεστό στρώμα πάνω από κρύο έδαφος: κίνδυνος για πάγο, παγωμένη βροχή ή παγοκόκκους.",
 		);
+		confidence = "low";
 	}
 
-	const warmLayer = warnings.length > 0;
-
-	if (rate >= 4 && snowAtSurface === false && snowLevel - surfaceZ < 300) {
-		warnings.push("Με τόσο έντονο υετό το όριο μπορεί να πέσει απότομα και χαμηλότερα.");
+	if (rate >= 4 && snowRaw - target > 0 && snowRaw - target < 300) {
+		warnings.push("Με τόσο έντονο υετό τα όρια μπορεί να πέσουν απότομα και χαμηλότερα.");
 	}
-
-	// with a warm layer over cold ground the precipitation does not reach the ground as snow
-	if (warmLayer) confidence = "low";
 
 	const tips: string[] = [];
 	const missing = (flag: boolean, text: string) => {
@@ -892,20 +1082,23 @@ export function estimateSnowLevel(input: SnowInput): SnowResult {
 	};
 
 	missing(
-		finite(input.t2m),
+		finite(input.t2m) || useSounding,
 		"Θερμοκρασία στα 2 m: δείχνει πόσο ζεστός είναι ο αέρας κοντά στο έδαφος.",
 	);
 	missing(
-		finite(input.t850),
-		"Θερμοκρασία στα 850 hPa: είναι το πιο χρήσιμο επίπεδο για το όριο του χιονιού.",
+		finite(input.t850) || useSounding,
+		"Θερμοκρασία στα 850 hPa: είναι το πιο χρήσιμο επίπεδο για τα όρια του χιονιού.",
 	);
-	missing(finite(input.t925), "Θερμοκρασία στα 925 hPa: ακριβεί στα χαμηλά υψόμετρα.");
+	missing(
+		finite(input.t925) || useSounding,
+		"Θερμοκρασία στα 925 hPa: κάνει πιο ακριβή τα χαμηλά υψόμετρα.",
+	);
 	missing(
 		hasUpper,
 		"Θερμοκρασία στα 700 ή 500 hPa: δείχνει αν υπάρχει πάγος στα νέφη και αν το προφίλ είναι ρεαλιστικό.",
 	);
 	missing(
-		tt !== null,
+		tt !== null || useSounding,
 		"Θερμοκρασίες στα 850 και 500 hPa (και υγρασία 850): δίνουν τον δείκτη TT, που δείχνει αν ο υετός θα είναι ήπιος ή σε έντονες ριπές.",
 	);
 	missing(
@@ -913,28 +1106,32 @@ export function estimateSnowLevel(input: SnowInput): SnowResult {
 		"Υγρασία (σημείο δρόσου ή RH): με ξηρό αέρα το χιόνι αντέχει σε υψηλότερη θερμοκρασία.",
 	);
 	missing(
-		finite(input.z850) || finite(input.z500),
+		finite(input.z850) || finite(input.z500) || useSounding,
 		"Γεωδυναμικό ύψος: βάζει τα επίπεδα στο σωστό ύψος.",
 	);
 	missing(
 		finite(input.precipitation),
-		"Ένταση υετού: η έντονη βροχόπτωση κατεβάζει το όριο και ευνοεί τη χιονοστρώση.",
+		"Ένταση υετού: ο έντονος υετός κατεβάζει τα όρια και βοηθά το χιόνι να στρώσει.",
 	);
 	missing(month !== undefined, "Ημερομηνία: η εποχή αλλάζει πόσο εύκολα στρώνει το χιόνι.");
 
 	const notes: string[] = [];
 
+	if (useSounding) {
+		notes.push(`Χρησιμοποιήθηκε ολόκληρο το ηχητικό, με ${sounding.length} επίπεδα.`);
+	}
+
 	if (!anyRh) {
 		notes.push(`Δεν δόθηκε υγρασία: υποθέσαμε ${assumedRh}%, όσο περίπου σε μέρα με υετό.`);
 	}
 
-	if (!finite(input.z850) && !finite(input.z500)) {
+	if (!finite(input.z850) && !finite(input.z500) && !useSounding) {
 		notes.push(
 			"Δεν δόθηκε γεωδυναμικό ύψος: τα ύψη των επιπέδων υπολογίστηκαν από την τυπική ατμόσφαιρα.",
 		);
 	}
 
-	if (!finite(input.t2m)) {
+	if (!finite(input.t2m) && !useSounding) {
 		notes.push(
 			"Δεν δόθηκε θερμοκρασία στα 2 m: η θερμοκρασία στο έδαφος εκτιμήθηκε από το χαμηλότερο επίπεδο.",
 		);
@@ -943,35 +1140,82 @@ export function estimateSnowLevel(input: SnowInput): SnowResult {
 	if (!finite(input.precipitation)) {
 		notes.push(
 			tt
-				? `Δεν δόθηκε υετός: από τον δείκτη TT (${fmt(tt.value, 0)}) εκτιμήσαμε περίπου ${fmt(tt.rateGuess)} mm/ώρα. ${tt.category}`
+				? `Δεν δόθηκε υετός: από τον δείκτη TT (${fmt(tt.value, 0)}) εκτιμήθηκαν περίπου ${fmt(tt.rateGuess)} mm/ώρα. ${tt.category}`
 				: "Δεν δόθηκε υετός: η χιονοστρώση υπολογίστηκε για ασθενή χιονόπτωση.",
 		);
 	}
 
 	notes.push(
-		"Η χιονοστρώση εξαρτάται και από τη θερμοκρασία του εδάφους: το πρώτο χιόνι δεν στρώνει εύκολα σε ζεστό έδαφος, ούτε στη θάλασσα και στα πεδινά με ασθενή υετό.",
+		"Η χιονοστρώση εξαρτάται και από τη θερμοκρασία του εδάφους: το πρώτο χιόνι δεν στρώνει εύκολα σε ζεστό έδαφος, ούτε στα πεδινά με ασθενή υετό.",
 	);
 
-	return {
+	const result: SnowResult = {
 		ok: true,
 		snowLevel: roundTo(snowLevel, 50),
+		rainLevel: roundTo(rainLevel, 50),
 		low: Math.max(roundTo(surfaceZ, 50), roundTo(snowLevel - spread, 50)),
 		high: roundTo(snowLevel + spread, 50),
 		accumulationLevel: roundTo(accumulationLevel, 50),
 		snowAtSurface: snowAtSurface && !warmLayer,
 		accumulationAtSurface: accumulationAtSurface && !warmLayer,
+		chances,
+		settleChance,
 		warmLayer,
 		impossible,
 		tt,
 		ice,
-		feasibility,
+		verdict,
 		issues,
 		freezingLevel: now.freezing.atSurface ? null : roundTo(now.freezing.z, 50),
-		wetBulbLevel: now.wet.atSurface ? null : roundTo(now.wet.z, 50),
+		wetBulbLevel: now.mid.atSurface ? null : roundTo(midRaw, 50),
+		methods: { wetBulb: now.weightWet, freezing: 1 - now.weightWet },
+		influences: [],
 		adjustments,
 		confidence,
 		warnings,
 		tips,
 		notes,
 	};
+
+	// ---- how much each value given matters: the estimate again, without it --------------------
+	if (!measuring) {
+		const influences: Influence[] = [];
+		const chanceOf = (r: SnowResult) =>
+			r.ok ? (r.chances.find((entry) => entry.kind === "snow")?.probability ?? 0) : 0;
+
+		// with only one or two temperatures the rest is a guess from them: nothing to compare
+		const measurable = coverage >= 3 || useSounding;
+
+		for (const group of GROUPS) {
+			if (!measurable) break;
+			if (!group.keys.some((key) => finite(input[key] as number | undefined))) continue;
+
+			const without: SnowInput = { ...input, sounding: undefined };
+
+			for (const key of group.keys) (without as Record<string, unknown>)[key] = undefined;
+
+			// a value that was the only temperature cannot be taken away
+			const other = estimateSnowLevel(without, true);
+
+			if (!other.ok) continue;
+
+			const meters = result.snowLevel - other.snowLevel;
+			const points = Math.round(((chanceOf(result) - chanceOf(other)) * 100) / 5) * 5;
+
+			if (Math.abs(meters) >= 25 || Math.abs(points) >= 5) {
+				influences.push({ label: group.label, meters: roundTo(meters, 25), points });
+			}
+		}
+
+		result.influences = influences
+			.sort(
+				(a, b) =>
+					Math.abs(b.meters) +
+					Math.abs(b.points) * 10 -
+					(Math.abs(a.meters) + Math.abs(a.points) * 10),
+			)
+			.slice(0, 8);
+	}
+
+	return result;
 }
