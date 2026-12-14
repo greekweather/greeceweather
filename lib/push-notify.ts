@@ -40,9 +40,22 @@ function clip(text: string, max: number): string {
 	return `${(space > max * 0.6 ? cut.slice(0, space) : cut).trimEnd()}…`;
 }
 
+// Sends one message to every subscribed phone and never throws: when something breaks half way
+// the caller is told ("errored"), so that it gives the item back to be announced again, instead
+// of leaving it marked as announced when nothing was sent.
+async function broadcast(topic: PushTopic, message: PushMessage, urgent: boolean) {
+	try {
+		return { ...(await sendToAll(topic, message, urgent)), errored: false };
+	} catch (error) {
+		log.error("push.broadcast_failed", { topic, tag: message.tag, error: safeError(error) });
+
+		return { delivered: 0, removed: 0, failed: 0, total: 0, errored: true };
+	}
+}
+
 // Sends one message to every subscribed phone. Subscriptions the push service reports as gone
 // (the phone unsubscribed or was reset) are deleted.
-async function broadcast(topic: PushTopic, message: PushMessage, urgent: boolean) {
+async function sendToAll(topic: PushTopic, message: PushMessage, urgent: boolean) {
 	const supabase = createServiceClient();
 	let delivered = 0;
 	let removed = 0;
@@ -180,7 +193,10 @@ export async function sendPendingNotifications(): Promise<Summary | { configured
 
 		// every phone failed (the push service was down, say): hand the map back so the next
 		// scheduled check tries again instead of losing the announcement
-		if (result.total > 0 && result.delivered === 0 && result.failed === result.total) {
+		if (
+			result.errored ||
+			(result.total > 0 && result.delivered === 0 && result.failed === result.total)
+		) {
 			await supabase.from("outlooks").update({ push_sent_at: null }).eq("id", outlook.id);
 			log.error("push.released", { kind: "outlook", id: outlook.id, failed: result.failed });
 			continue;
@@ -258,7 +274,10 @@ export async function sendPendingNotifications(): Promise<Summary | { configured
 			banner.emergency_enabled,
 		);
 
-		if (result.total > 0 && result.delivered === 0 && result.failed === result.total) {
+		if (
+			result.errored ||
+			(result.total > 0 && result.delivered === 0 && result.failed === result.total)
+		) {
 			await supabase
 				.from("weather_banner")
 				.update({ push_emergency_key: null })
@@ -320,7 +339,10 @@ export async function sendPendingNotifications(): Promise<Summary | { configured
 			false,
 		);
 
-		if (result.total > 0 && result.delivered === 0 && result.failed === result.total) {
+		if (
+			result.errored ||
+			(result.total > 0 && result.delivered === 0 && result.failed === result.total)
+		) {
 			await supabase.from("posts").update({ push_sent_at: null }).eq("id", post.id);
 			log.error("push.released", { kind: "post", id: post.id, failed: result.failed });
 			continue;

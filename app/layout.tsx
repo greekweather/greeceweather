@@ -12,6 +12,7 @@ import { PushToggle } from "@/components/PushToggle";
 import { PwaRegister } from "@/components/PwaRegister";
 import { RefreshOnNavigate } from "@/components/RefreshOnNavigate";
 import { SiteTour, TourButton } from "@/components/SiteTour";
+import { ThemeSync } from "@/components/ThemeSync";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { WeatherBanner } from "@/components/WeatherBanner";
 
@@ -76,6 +77,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
 		>
 			<head>{typeof window === "undefined" ? <script src="/theme-init.js" /> : null}</head>
 			<body>
+				<ThemeSync />
 				<PwaRegister />
 				<RefreshOnNavigate />
 				<Link className="skip-link" href="#content">

@@ -40,6 +40,38 @@ function getTagIds(formData: FormData) {
 }
 
 // After an image is renamed its address changed inside posts; refresh the cached pages.
+// In words: what is going to happen with the notification of an article that was just saved.
+function describePush(
+	post: {
+		published: boolean;
+		published_at: string | null;
+		push_enabled: boolean | null;
+		push_sent_at: string | null;
+	} | null,
+): string {
+	if (!post?.published) return "";
+
+	if (post.push_sent_at) {
+		return "Η ειδοποίηση έχει ήδη σταλεί για αυτό το άρθρο και δεν θα σταλεί ξανά.";
+	}
+
+	if (post.push_enabled === false) {
+		return "Δεν θα σταλεί ειδοποίηση (το «Αποστολή ειδοποίησης» είναι ξετσεκαρισμένο).";
+	}
+
+	if (post.published_at && new Date(post.published_at).getTime() > Date.now()) {
+		const when = new Intl.DateTimeFormat("el-GR", {
+			timeZone: "Europe/Athens",
+			dateStyle: "short",
+			timeStyle: "short",
+		}).format(new Date(post.published_at));
+
+		return `Η ειδοποίηση θα σταλεί την ώρα της δημοσίευσης (${when}).`;
+	}
+
+	return "Η ειδοποίηση στέλνεται τώρα.";
+}
+
 // Announces what just went live, after the response. A failure is logged, never thrown.
 async function notifyAfterSave() {
 	try {
@@ -89,11 +121,13 @@ export async function createPostAction(formData: FormData) {
 
 	const supabase = await createClient();
 
-	const publishedAt = input.published
-		? input.published_at
-			? athensLocalToUTC(input.published_at)
-			: new Date().toISOString()
-		: null;
+	// A date that was typed is kept, also for a draft: it is the day it is planned for. Only a
+	// published article with no date gets the moment it was saved.
+	const publishedAt = input.published_at
+		? athensLocalToUTC(input.published_at)
+		: input.published
+			? new Date().toISOString()
+			: null;
 
 	const { data, error } = await supabase
 		.from("posts")
@@ -169,11 +203,13 @@ export async function updatePostAction(formData: FormData) {
 
 	const supabase = await createClient();
 
-	const publishedAt = input.published
-		? input.published_at
-			? athensLocalToUTC(input.published_at)
-			: new Date().toISOString()
-		: null;
+	// A date that was typed is kept, also for a draft: it is the day it is planned for. Only a
+	// published article with no date gets the moment it was saved.
+	const publishedAt = input.published_at
+		? athensLocalToUTC(input.published_at)
+		: input.published
+			? new Date().toISOString()
+			: null;
 
 	const { data: existingPost, error: existingPostError } = await supabase
 		.from("posts")
@@ -245,7 +281,15 @@ export async function updatePostAction(formData: FormData) {
 
 	after(() => notifyAfterSave());
 
-	// no redirect: the editor stays where it is
+	// no redirect: the editor stays where it is. What the save says about the notification is
+	// worked out from what is now in the database, so it is true even when the form was wrong.
+	const { data: saved } = await supabase
+		.from("posts")
+		.select("published,published_at,push_enabled,push_sent_at")
+		.eq("id", id)
+		.single();
+
+	return { push: describePush(saved) };
 }
 
 export async function deletePostAction(formData: FormData) {

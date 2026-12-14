@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { isAdminSession } from "@/lib/auth";
+import { athensLocalToUTC } from "@/lib/date";
 import { isSameOrigin } from "@/lib/request-guard";
 import { createClient } from "@/lib/supabase/server";
 
@@ -18,6 +19,9 @@ const bodySchema = z.object({
 	image_alt: z.string().max(180),
 	image_caption: z.string().max(300),
 	tag_ids: z.array(z.string().uuid()).max(50),
+	// the planned date (as typed, in local time) and the notification choice: kept with the draft
+	published_at: z.string().max(40).optional(),
+	push_enabled: z.boolean().optional(),
 });
 
 function draftSlug() {
@@ -56,6 +60,20 @@ export async function POST(request: Request) {
 		image_caption: parsed.image_caption.trim(),
 	};
 
+	// a date the visitor planned stays with the draft; a published post is never touched here
+	let planned: string | null = null;
+
+	try {
+		planned = parsed.published_at?.trim() ? athensLocalToUTC(parsed.published_at.trim()) : null;
+	} catch {
+		planned = null;
+	}
+
+	const choices = {
+		...(parsed.published_at !== undefined ? { published_at: planned } : {}),
+		...(parsed.push_enabled !== undefined ? { push_enabled: parsed.push_enabled } : {}),
+	};
+
 	let id = parsed.id ?? null;
 
 	if (id) {
@@ -72,14 +90,14 @@ export async function POST(request: Request) {
 		const wanted = slugOk ? parsed.slug.trim() : existing.slug;
 		let { error } = await supabase
 			.from("posts")
-			.update({ ...fields, slug: wanted })
+			.update({ ...fields, ...choices, slug: wanted })
 			.eq("id", id);
 
 		if (error && wanted !== existing.slug) {
 			// the typed slug is probably taken by another post: keep the old one for now
 			({ error } = await supabase
 				.from("posts")
-				.update({ ...fields, slug: existing.slug })
+				.update({ ...fields, ...choices, slug: existing.slug })
 				.eq("id", id));
 		}
 
@@ -88,7 +106,7 @@ export async function POST(request: Request) {
 		let slug = slugOk ? parsed.slug.trim() : draftSlug();
 		let result = await supabase
 			.from("posts")
-			.insert({ ...fields, slug, published: false, published_at: null })
+			.insert({ ...fields, published_at: null, ...choices, slug, published: false })
 			.select("id")
 			.single();
 
@@ -96,7 +114,7 @@ export async function POST(request: Request) {
 			slug = draftSlug();
 			result = await supabase
 				.from("posts")
-				.insert({ ...fields, slug, published: false, published_at: null })
+				.insert({ ...fields, published_at: null, ...choices, slug, published: false })
 				.select("id")
 				.single();
 		}

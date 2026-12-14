@@ -98,7 +98,7 @@ export function PostForm({
 	availableTags,
 }: {
 	post?: FormPost;
-	action: (formData: FormData) => void | Promise<void>;
+	action: (formData: FormData) => undefined | Promise<undefined | { push?: string }>;
 	availableTags: {
 		id: string;
 		name: string;
@@ -124,6 +124,16 @@ export function PostForm({
 	const [showPreview, setShowPreview] = useState(false);
 	const [draftId, setDraftId] = useState<string | null>(post?.id ?? null);
 	const [published, setPublished] = useState(post?.published ?? false);
+	const [publishedAt, setPublishedAt] = useState(post?.published_at ?? "");
+	const [pushEnabled, setPushEnabled] = useState(post?.push_enabled ?? true);
+	const [pushNote, setPushNote] = useState("");
+
+	// The editor stays open after saving, and React then puts every field that is not controlled
+	// back to the value it had when the page opened: "published" unticked, the date empty. These
+	// two are kept in state, which follows the saved version whenever it changes.
+	useEffect(() => setPublished(post?.published ?? false), [post?.published]);
+	useEffect(() => setPublishedAt(post?.published_at ?? ""), [post?.published_at]);
+	useEffect(() => setPushEnabled(post?.push_enabled ?? true), [post?.push_enabled]);
 	const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
 	const [recovered, setRecovered] = useState<LocalCopy | null>(null);
 	const [justSaved, setJustSaved] = useState(false);
@@ -204,8 +214,23 @@ export function PostForm({
 			image_alt: imageAlt,
 			image_caption: imageCaption,
 			tag_ids: selectedTagIds,
+			// the date and the notification tick are saved with the draft too: without them a draft
+			// that was never saved by hand came back with no date and with the tick on
+			published_at: publishedAt,
+			push_enabled: pushEnabled,
 		}),
-		[title, slug, description, content, imageUrl, imageAlt, imageCaption, selectedTagIds],
+		[
+			title,
+			slug,
+			description,
+			content,
+			imageUrl,
+			imageAlt,
+			imageCaption,
+			selectedTagIds,
+			publishedAt,
+			pushEnabled,
+		],
 	);
 
 	const autoAltRef = useRef("");
@@ -383,7 +408,13 @@ export function PostForm({
 		<form
 			id="post-form"
 			action={async (formData) => {
-				await action(formData);
+				const outcome = await action(formData);
+
+				setPushNote(
+					outcome && typeof outcome === "object" && "push" in outcome
+						? String(outcome.push ?? "")
+						: "",
+				);
 
 				// Saving keeps the editor open, so what is on screen is now the saved version.
 				const current = JSON.stringify(snapshotRef.current());
@@ -670,7 +701,8 @@ export function PostForm({
 						id="published_at"
 						name="published_at"
 						type="datetime-local"
-						defaultValue={post?.published_at}
+						value={publishedAt}
+						onChange={(event) => setPublishedAt(event.target.value)}
 					/>
 				</div>
 
@@ -681,7 +713,7 @@ export function PostForm({
 						<input
 							type="checkbox"
 							name="published"
-							defaultChecked={post?.published}
+							checked={published}
 							onChange={(e) => {
 								setPublished(e.target.checked);
 
@@ -696,6 +728,8 @@ export function PostForm({
 					<PushOption
 						className="publish-option"
 						enabled={post?.push_enabled}
+						checked={pushEnabled}
+						onChange={setPushEnabled}
 						sent={post?.push_sent}
 					/>
 				</div>
@@ -735,6 +769,7 @@ export function PostForm({
 
 				<span className={`autosave-status ${justSaved ? "saved" : saveState}`} aria-live="polite">
 					{statusText}
+					{justSaved && pushNote ? ` ${pushNote}` : ""}
 				</span>
 
 				{draftId && (
