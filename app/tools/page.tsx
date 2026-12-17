@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { SnowIcon } from "@/components/tools/ToolIcons";
+import { MapIcon, SnowIcon } from "@/components/tools/ToolIcons";
 
 export const metadata: Metadata = {
 	title: "Εργαλεία · GreeceWeather",
@@ -24,6 +24,19 @@ const TOOLS = [
 			"Ώρα και εποχή",
 		],
 		icon: <SnowIcon size={34} />,
+	},
+	{
+		href: "/tools/pressure-map",
+		title: "Χάρτης ατμοσφαιρικής πίεσης (3D)",
+		text: "Η ατμοσφαιρική πίεση ως ανάγλυφο: χαμηλές σαν βαθουλώματα, υψηλές σαν λόφοι, με ισοβαρείς, H και L, άνεμο με κινούμενα βέλη και πρόγνωση για 48 ώρες ανά 3 ώρες.",
+		uses: [
+			"Ευρώπη και Ατλαντικός",
+			"Ισοβαρείς ανά 2 ή 4 hPa",
+			"H και L",
+			"Άνεμος",
+			"Πρόγνωση 48 ωρών",
+		],
+		icon: <MapIcon size={34} />,
 	},
 ];
 

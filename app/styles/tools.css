@@ -762,3 +762,272 @@
 .tool-levels strong {
 	color: var(--text);
 }
+
+/* The "choose a file" button of the sounding import, in the style of the site's buttons. */
+.tool-import-actions input[type="file"]::file-selector-button {
+	margin-right: 10px;
+	padding: 10px 16px;
+	border: 1px solid var(--border);
+	border-radius: 10px;
+	background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+	color: var(--accent);
+	font: inherit;
+	font-weight: 700;
+	cursor: pointer;
+	transition:
+		background 0.15s ease,
+		border-color 0.15s ease;
+}
+
+.tool-import-actions input[type="file"]::file-selector-button:hover {
+	border-color: var(--accent);
+	background: color-mix(in srgb, var(--accent) 22%, var(--surface));
+}
+
+.tool-import-actions input[type="file"] {
+	color: var(--muted);
+	font-size: 0.88rem;
+}
+
+/* ---- the 3D pressure map -------------------------------------------------------------------- */
+.pmap {
+	display: grid;
+	gap: 16px;
+}
+
+.pmap-stage {
+	position: relative;
+	overflow: hidden;
+	border: 1px solid var(--border);
+	border-radius: var(--radius);
+	background: var(--bg-deep);
+	box-shadow: var(--shadow-soft);
+}
+
+.pmap-canvas {
+	display: block;
+}
+
+.pmap-top {
+	position: absolute;
+	inset: 0;
+	cursor: grab;
+	touch-action: none;
+}
+
+.pmap-top:active {
+	cursor: grabbing;
+}
+
+.pmap-status {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-content: center;
+	justify-items: center;
+	gap: 12px;
+	margin: 0;
+	padding: 20px;
+	color: var(--muted);
+	text-align: center;
+}
+
+.pmap-bar {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 14px;
+}
+
+.pmap-bar input[type="range"],
+.pmap-controls input[type="range"] {
+	width: 100%;
+	accent-color: var(--accent);
+}
+
+.pmap-clock {
+	display: grid;
+	margin: 0;
+	min-width: 150px;
+	text-align: right;
+}
+
+.pmap-clock span {
+	color: var(--muted);
+	font-size: 0.85rem;
+}
+
+.pmap-controls {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+	gap: 12px;
+}
+
+.pmap-controls fieldset {
+	display: grid;
+	gap: 8px;
+	align-content: start;
+	min-width: 0;
+	margin: 0;
+	padding: 12px 14px;
+	border: 1px solid var(--border);
+	border-radius: var(--radius-sm);
+	background: var(--surface);
+}
+
+.pmap-controls legend {
+	padding: 0 6px;
+	font-size: 0.85rem;
+	font-weight: 700;
+}
+
+.pmap-layers label {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	font-size: 0.92rem;
+	cursor: pointer;
+}
+
+.pmap-layers input {
+	width: 18px;
+	height: 18px;
+	accent-color: var(--accent);
+}
+
+.pmap-segment {
+	display: grid;
+	grid-auto-flow: column;
+	grid-auto-columns: 1fr;
+	gap: 6px;
+}
+
+.pmap-segment button {
+	min-height: 40px;
+	padding: 6px 10px;
+	border: 1px solid var(--border);
+	border-radius: 10px;
+	background: var(--bg-deep);
+	color: var(--text);
+	font: inherit;
+	font-size: 0.9rem;
+	cursor: pointer;
+}
+
+.pmap-segment button.active {
+	border-color: var(--accent);
+	background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+	color: var(--accent);
+	font-weight: 700;
+}
+
+.pmap-legends {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+	gap: 12px;
+}
+
+.pmap-legend,
+.pmap-summary {
+	display: grid;
+	gap: 8px;
+	align-content: start;
+	padding: 14px 16px;
+	border: 1px solid var(--border);
+	border-radius: var(--radius-sm);
+	background: var(--surface);
+}
+
+.pmap-legend h3,
+.pmap-summary h3 {
+	margin: 0;
+	font-size: 0.95rem;
+}
+
+.pmap-legend ul,
+.pmap-summary ul {
+	display: grid;
+	gap: 6px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	font-size: 0.9rem;
+}
+
+.pmap-legend li {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+
+.pmap-legend li i {
+	flex: none;
+	width: 34px;
+	height: 8px;
+	border-radius: 999px;
+}
+
+.pmap-legend small {
+	color: var(--muted);
+}
+
+.pmap-bar-colors {
+	height: 14px;
+	border-radius: 999px;
+}
+
+.pmap-bar-scale {
+	display: flex;
+	justify-content: space-between;
+	color: var(--muted);
+	font-size: 0.8rem;
+}
+
+.pmap-marks {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 18px;
+	margin: 0;
+	font-size: 0.9rem;
+}
+
+.pmap-summary ul {
+	grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+}
+
+.pmap-summary li {
+	display: flex;
+	align-items: baseline;
+	gap: 8px;
+	font-weight: 700;
+}
+
+.pmap-summary li span {
+	color: var(--muted);
+	font-size: 0.85rem;
+	font-weight: 400;
+}
+
+.pmap-source {
+	margin: 0;
+	color: var(--muted);
+	font-size: 0.82rem;
+}
+
+.tool-about h3 {
+	margin: 16px 0 4px;
+	font-size: 1rem;
+}
+
+@media (max-width: 700px) {
+	.pmap-bar {
+		grid-template-columns: auto minmax(0, 1fr);
+	}
+
+	.pmap-clock {
+		grid-column: 1 / -1;
+		grid-auto-flow: column;
+		justify-content: space-between;
+		text-align: left;
+	}
+}

@@ -1,0 +1,519 @@
+// The numbers behind the 3D pressure map: the grid the server sends, smoothing it, the isobars
+// (marching squares), the centres of the highs and lows, the colours, and the 3D projection.
+// Everything here is plain functions, so it can be tested without a browser.
+
+/** What /api/weather/pressure returns. Pressure in tenths of a hPa, wind in tenths of m/s. */
+export type PressureData = {
+	updated: string;
+	model: string;
+	lat0: number;
+	lon0: number;
+	step: number;
+	rows: number;
+	cols: number;
+	/** unix seconds of every frame */
+	times: number[];
+	msl: number[][];
+	u: number[][];
+	v: number[][];
+};
+
+export type Field = {
+	rows: number;
+	cols: number;
+	lat0: number;
+	lon0: number;
+	step: number;
+	data: Float32Array;
+};
+
+const MISSING = -32768;
+
+export function toField(data: PressureData, values: number[], scale = 10): Field {
+	const out = new Float32Array(values.length);
+
+	for (let i = 0; i < values.length; i += 1) {
+		out[i] = values[i] === MISSING ? Number.NaN : values[i] / scale;
+	}
+
+	return {
+		rows: data.rows,
+		cols: data.cols,
+		lat0: data.lat0,
+		lon0: data.lon0,
+		step: data.step,
+		data: out,
+	};
+}
+
+/** Blends two frames: t = 0 is `a`, t = 1 is `b`. */
+export function blend(a: Field, b: Field, t: number): Field {
+	const out = new Float32Array(a.data.length);
+
+	for (let i = 0; i < out.length; i += 1) out[i] = a.data[i] + (b.data[i] - a.data[i]) * t;
+
+	return { ...a, data: out };
+}
+
+/** The value at a place, between the four nearest points of the grid. */
+export function sample(field: Field, lat: number, lon: number): number {
+	const fr = Math.min(field.rows - 1.0001, Math.max(0, (lat - field.lat0) / field.step));
+	const fc = Math.min(field.cols - 1.0001, Math.max(0, (lon - field.lon0) / field.step));
+	const r = Math.floor(fr);
+	const c = Math.floor(fc);
+	const tr = fr - r;
+	const tc = fc - c;
+	const at = (rr: number, cc: number) => field.data[rr * field.cols + cc];
+
+	return (
+		at(r, c) * (1 - tr) * (1 - tc) +
+		at(r + 1, c) * tr * (1 - tc) +
+		at(r, c + 1) * (1 - tr) * tc +
+		at(r + 1, c + 1) * tr * tc
+	);
+}
+
+// Catmull-Rom: a smooth curve through four neighbours, at t between the middle two.
+const cubic = (p0: number, p1: number, p2: number, p3: number, t: number) =>
+	p1 + 0.5 * t * (p2 - p0 + t * (2 * p0 - 5 * p1 + 4 * p2 - p3 + t * (3 * (p1 - p2) + p3 - p0)));
+
+/** A finer grid with the same values at the old points and smooth curves between them. */
+export function upsample(field: Field, factor: number): Field {
+	const rows = (field.rows - 1) * factor + 1;
+	const cols = (field.cols - 1) * factor + 1;
+	const out = new Float32Array(rows * cols);
+	const clampR = (r: number) => Math.min(field.rows - 1, Math.max(0, r));
+	const clampC = (c: number) => Math.min(field.cols - 1, Math.max(0, c));
+	const old = (r: number, c: number) => field.data[clampR(r) * field.cols + clampC(c)];
+
+	for (let r = 0; r < rows; r += 1) {
+		const fr = r / factor;
+		const r0 = Math.floor(fr);
+		const tr = fr - r0;
+
+		for (let c = 0; c < cols; c += 1) {
+			const fc = c / factor;
+			const c0 = Math.floor(fc);
+			const tc = fc - c0;
+			const rowsValues: number[] = [];
+
+			for (let dr = -1; dr <= 2; dr += 1) {
+				rowsValues.push(
+					cubic(
+						old(r0 + dr, c0 - 1),
+						old(r0 + dr, c0),
+						old(r0 + dr, c0 + 1),
+						old(r0 + dr, c0 + 2),
+						tc,
+					),
+				);
+			}
+
+			out[r * cols + c] = cubic(rowsValues[0], rowsValues[1], rowsValues[2], rowsValues[3], tr);
+		}
+	}
+
+	return { rows, cols, lat0: field.lat0, lon0: field.lon0, step: field.step / factor, data: out };
+}
+
+export type Polyline = { level: number; points: [number, number][] };
+
+/**
+ * The isobars: for every level (a multiple of `interval`) the lines along which the field is
+ * equal to it, as lists of [lat, lon] points. Marching squares, joined into long lines.
+ */
+export function isobars(field: Field, interval: number): Polyline[] {
+	let min = Number.POSITIVE_INFINITY;
+	let max = Number.NEGATIVE_INFINITY;
+
+	for (const value of field.data) {
+		if (value < min) min = value;
+		if (value > max) max = value;
+	}
+
+	const lines: Polyline[] = [];
+
+	for (let level = Math.ceil(min / interval) * interval; level <= max; level += interval) {
+		const segments: [number, number, number, number][] = [];
+
+		for (let r = 0; r < field.rows - 1; r += 1) {
+			for (let c = 0; c < field.cols - 1; c += 1) {
+				const a = field.data[r * field.cols + c]; // south-west
+				const b = field.data[r * field.cols + c + 1]; // south-east
+				const d = field.data[(r + 1) * field.cols + c]; // north-west
+				const e = field.data[(r + 1) * field.cols + c + 1]; // north-east
+
+				if (Number.isNaN(a + b + d + e)) continue;
+
+				const code =
+					(a > level ? 1 : 0) | (b > level ? 2 : 0) | (e > level ? 4 : 0) | (d > level ? 8 : 0);
+
+				if (code === 0 || code === 15) continue;
+
+				const lat = field.lat0 + r * field.step;
+				const lon = field.lon0 + c * field.step;
+				const s = field.step;
+				// where the line crosses each side of the cell
+				const south = (): [number, number] => [lat, lon + (s * (level - a)) / (b - a)];
+				const east = (): [number, number] => [lat + (s * (level - b)) / (e - b), lon + s];
+				const north = (): [number, number] => [lat + s, lon + (s * (level - d)) / (e - d)];
+				const west = (): [number, number] => [lat + (s * (level - a)) / (d - a), lon];
+
+				const add = (p: [number, number], q: [number, number]) =>
+					segments.push([p[0], p[1], q[0], q[1]]);
+
+				switch (code) {
+					case 1:
+					case 14:
+						add(west(), south());
+						break;
+					case 2:
+					case 13:
+						add(south(), east());
+						break;
+					case 3:
+					case 12:
+						add(west(), east());
+						break;
+					case 4:
+					case 11:
+						add(east(), north());
+						break;
+					case 6:
+					case 9:
+						add(south(), north());
+						break;
+					case 7:
+					case 8:
+						add(west(), north());
+						break;
+					case 5: {
+						// a saddle: decided by the value in the middle of the cell
+						const middle = (a + b + d + e) / 4;
+
+						if (middle > level) {
+							add(west(), north());
+							add(south(), east());
+						} else {
+							add(west(), south());
+							add(east(), north());
+						}
+						break;
+					}
+					case 10: {
+						const middle = (a + b + d + e) / 4;
+
+						if (middle > level) {
+							add(west(), south());
+							add(east(), north());
+						} else {
+							add(west(), north());
+							add(south(), east());
+						}
+						break;
+					}
+					default:
+						break;
+				}
+			}
+		}
+
+		for (const points of joinSegments(segments)) lines.push({ level, points });
+	}
+
+	return lines;
+}
+
+// Joins the short segments of one level into long lines, by their end points.
+function joinSegments(segments: [number, number, number, number][]): [number, number][][] {
+	const key = (lat: number, lon: number) => `${Math.round(lat * 1e4)},${Math.round(lon * 1e4)}`;
+	const ends = new Map<string, number[]>();
+
+	segments.forEach((segment, index) => {
+		for (const k of [key(segment[0], segment[1]), key(segment[2], segment[3])]) {
+			const list = ends.get(k);
+
+			if (list) list.push(index);
+			else ends.set(k, [index]);
+		}
+	});
+
+	const used = new Array<boolean>(segments.length).fill(false);
+	const lines: [number, number][][] = [];
+
+	const next = (lat: number, lon: number): { index: number; flip: boolean } | null => {
+		for (const index of ends.get(key(lat, lon)) ?? []) {
+			if (used[index]) continue;
+
+			const segment = segments[index];
+
+			return { index, flip: key(segment[0], segment[1]) !== key(lat, lon) };
+		}
+
+		return null;
+	};
+
+	for (let i = 0; i < segments.length; i += 1) {
+		if (used[i]) continue;
+
+		used[i] = true;
+
+		const first = segments[i];
+		const points: [number, number][] = [
+			[first[0], first[1]],
+			[first[2], first[3]],
+		];
+
+		for (const direction of ["forward", "backward"] as const) {
+			for (;;) {
+				const tip = direction === "forward" ? points[points.length - 1] : points[0];
+				const found = next(tip[0], tip[1]);
+
+				if (!found) break;
+
+				used[found.index] = true;
+
+				const segment = segments[found.index];
+				const far: [number, number] = found.flip
+					? [segment[0], segment[1]]
+					: [segment[2], segment[3]];
+
+				if (direction === "forward") points.push(far);
+				else points.unshift(far);
+			}
+		}
+
+		if (points.length >= 3) lines.push(points);
+	}
+
+	return lines;
+}
+
+export type Center = { kind: "H" | "L"; lat: number; lon: number; pressure: number };
+
+/**
+ * The centres of the highs and lows: a point that is the lowest (or highest) within about 7
+ * degrees, and clearly lower (or higher) than the ring around it. Pressure in hPa.
+ */
+export function findCenters(field: Field, radiusDegrees = 7, prominence = 2): Center[] {
+	const radius = Math.max(2, Math.round(radiusDegrees / field.step));
+	const margin = Math.max(2, Math.round(3 / field.step));
+	const found: Center[] = [];
+	const at = (r: number, c: number) => field.data[r * field.cols + c];
+
+	for (let r = margin; r < field.rows - margin; r += 1) {
+		for (let c = margin; c < field.cols - margin; c += 1) {
+			const value = at(r, c);
+
+			if (Number.isNaN(value)) continue;
+
+			let isMin = true;
+			let isMax = true;
+
+			for (let dr = -radius; dr <= radius && (isMin || isMax); dr += 1) {
+				for (let dc = -radius; dc <= radius; dc += 1) {
+					if (dr * dr + dc * dc > radius * radius) continue;
+
+					const rr = r + dr;
+					const cc = c + dc;
+
+					if (rr < 0 || cc < 0 || rr >= field.rows || cc >= field.cols) continue;
+
+					const other = at(rr, cc);
+
+					if (other < value) isMin = false;
+					if (other > value) isMax = false;
+				}
+			}
+
+			if (!isMin && !isMax) continue;
+
+			// the ring: eight points around it
+			let ring = 0;
+			let count = 0;
+
+			for (let k = 0; k < 8; k += 1) {
+				const rr = Math.round(r + radius * Math.sin((k * Math.PI) / 4));
+				const cc = Math.round(c + radius * Math.cos((k * Math.PI) / 4));
+
+				if (
+					rr >= 0 &&
+					cc >= 0 &&
+					rr < field.rows &&
+					cc < field.cols &&
+					!Number.isNaN(at(rr, cc))
+				) {
+					ring += at(rr, cc);
+					count += 1;
+				}
+			}
+
+			if (count < 5) continue;
+
+			const around = ring / count;
+			const lat = field.lat0 + r * field.step;
+			const lon = field.lon0 + c * field.step;
+
+			if (isMin && !isMax && around - value >= prominence && value < 1018) {
+				found.push({ kind: "L", lat, lon, pressure: value });
+			} else if (isMax && !isMin && value - around >= prominence && value > 1012) {
+				found.push({ kind: "H", lat, lon, pressure: value });
+			}
+		}
+	}
+
+	// two centres close together are one: the more extreme one stays
+	found.sort(
+		(a, b) =>
+			(a.kind === "L" ? a.pressure : -a.pressure) - (b.kind === "L" ? b.pressure : -b.pressure),
+	);
+
+	const kept: Center[] = [];
+
+	for (const center of found) {
+		const near = kept.some(
+			(other) =>
+				other.kind === center.kind &&
+				Math.hypot(other.lat - center.lat, other.lon - center.lon) < radiusDegrees,
+		);
+
+		if (!near) kept.push(center);
+	}
+
+	return kept;
+}
+
+// ---- colours ---------------------------------------------------------------------------------
+
+const PRESSURE_STOPS: [number, [number, number, number]][] = [
+	[960, [140, 20, 45]],
+	[985, [214, 75, 70]],
+	[1003, [240, 175, 150]],
+	[1013, [236, 236, 236]],
+	[1023, [176, 203, 236]],
+	[1036, [90, 140, 212]],
+	[1055, [28, 66, 170]],
+];
+
+function ramp(
+	stops: [number, [number, number, number]][],
+	value: number,
+): [number, number, number] {
+	if (value <= stops[0][0]) return stops[0][1];
+
+	for (let i = 1; i < stops.length; i += 1) {
+		if (value <= stops[i][0]) {
+			const [v0, c0] = stops[i - 1];
+			const [v1, c1] = stops[i];
+			const t = (value - v0) / (v1 - v0);
+
+			return [
+				c0[0] + (c1[0] - c0[0]) * t,
+				c0[1] + (c1[1] - c0[1]) * t,
+				c0[2] + (c1[2] - c0[2]) * t,
+			];
+		}
+	}
+
+	return stops[stops.length - 1][1];
+}
+
+/** The colour of a surface at a pressure: reds for lows, blues for highs. */
+export const pressureColor = (hPa: number) => ramp(PRESSURE_STOPS, hPa);
+
+/** The wind scale of the map, and of its legend: speed in m/s, colour. */
+export const WIND_STOPS: [number, [number, number, number]][] = [
+	[0, [120, 170, 215]],
+	[5, [50, 130, 200]],
+	[10, [40, 170, 100]],
+	[15, [215, 190, 0]],
+	[20, [240, 140, 0]],
+	[25, [225, 50, 50]],
+	[32, [170, 30, 140]],
+	[40, [100, 25, 130]],
+];
+
+export const windColor = (metresPerSecond: number) => ramp(WIND_STOPS, metresPerSecond);
+
+export const rgb = (color: [number, number, number], alpha = 1) =>
+	`rgba(${Math.round(color[0])},${Math.round(color[1])},${Math.round(color[2])},${alpha})`;
+
+// ---- borders ---------------------------------------------------------------------------------
+
+/** The lines of a TopoJSON world map (world-atlas): every arc is a line of [lon, lat] points. */
+export function topoArcs(topo: {
+	transform?: { scale: [number, number]; translate: [number, number] };
+	arcs: [number, number][][];
+}): [number, number][][] {
+	const [sx, sy] = topo.transform?.scale ?? [1, 1];
+	const [tx, ty] = topo.transform?.translate ?? [0, 0];
+
+	return topo.arcs.map((arc) => {
+		let x = 0;
+		let y = 0;
+
+		return arc.map(([dx, dy]) => {
+			x += dx;
+			y += dy;
+
+			return [x * sx + tx, y * sy + ty] as [number, number];
+		});
+	});
+}
+
+// ---- the 3D view -----------------------------------------------------------------------------
+
+export type View = {
+	/** rotation around the vertical axis, radians (0: north is up) */
+	yaw: number;
+	/** the angle of the camera above the horizon, radians (π/2: straight down) */
+	elevation: number;
+	/** pixels per degree of latitude at the centre */
+	zoom: number;
+	/** metres... in map units: how much a hPa lifts the surface */
+	height: number;
+	width: number;
+	heightPx: number;
+	centerLat: number;
+	centerLon: number;
+};
+
+const CAMERA_DISTANCE = 140;
+
+/** Where a place and a height are on the screen, and how far from the camera (larger: closer). */
+export function project(
+	view: View,
+	lat: number,
+	lon: number,
+	z: number,
+): { x: number; y: number; depth: number } {
+	const kx = Math.cos((view.centerLat * Math.PI) / 180);
+	const X = (lon - view.centerLon) * kx;
+	const Y = lat - view.centerLat;
+	const cos = Math.cos(view.yaw);
+	const sin = Math.sin(view.yaw);
+	const x1 = X * cos - Y * sin;
+	const y1 = X * sin + Y * cos;
+	const sinE = Math.sin(view.elevation);
+	const cosE = Math.cos(view.elevation);
+	const up = y1 * sinE + z * cosE;
+	const depth = -y1 * cosE + z * sinE;
+	const scale = (view.zoom * CAMERA_DISTANCE) / (CAMERA_DISTANCE - depth);
+
+	return { x: view.width / 2 + x1 * scale, y: view.heightPx / 2 - up * scale, depth };
+}
+
+/** The height of the surface (map units) at a pressure. */
+export const surfaceHeight = (view: View, hPa: number) => (hPa - 1013.25) * view.height;
+
+export function formatFrame(unixSeconds: number): string {
+	return new Intl.DateTimeFormat("el-GR", {
+		timeZone: "Europe/Athens",
+		weekday: "short",
+		day: "numeric",
+		month: "numeric",
+		hour: "2-digit",
+		minute: "2-digit",
+		hourCycle: "h23",
+	}).format(new Date(unixSeconds * 1000));
+}

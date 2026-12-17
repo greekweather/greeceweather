@@ -19,3 +19,23 @@ export function SnowIcon({ size = 32 }: { size?: number }) {
 		</svg>
 	);
 }
+
+export function MapIcon({ size = 32 }: { size?: number }) {
+	return (
+		<svg
+			width={size}
+			height={size}
+			viewBox="0 0 24 24"
+			fill="none"
+			stroke="currentColor"
+			strokeWidth={1.8}
+			strokeLinecap="round"
+			strokeLinejoin="round"
+			aria-hidden="true"
+			focusable="false"
+		>
+			<path d="M3 7l6-3 6 3 6-3v13l-6 3-6-3-6 3z" />
+			<path d="M9 4v13M15 7v13" />
+		</svg>
+	);
+}

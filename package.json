@@ -1,8 +1,10 @@
 {
 	"name": "greeceweather",
 	"engines": {
-		"node": "22.x"
+		"node": "22.x",
+		"npm": ">=12.2.3"
 	},
+	"packageManager": "npm@12.2.3",
 	"version": "1.0.0",
 	"private": true,
 	"scripts": {

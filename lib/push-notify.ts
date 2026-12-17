@@ -257,15 +257,33 @@ export async function sendPendingNotifications(): Promise<Summary | { configured
 			banner.update_enabled ? "Επικαιροποίηση" : null,
 		].filter(Boolean);
 
+		// an official bulletin keeps the siren; everything else is marked with the warning sign
+		const sign = banner.emergency_enabled ? "🚨" : "⚠️";
+
+		// what it holds, until when it applies, and where to read it: each on its own line
+		const until = banner.ends_at
+			? `Ισχύει έως ${new Intl.DateTimeFormat("el-GR", {
+					timeZone: "Europe/Athens",
+					weekday: "short",
+					day: "numeric",
+					month: "numeric",
+					hour: "2-digit",
+					minute: "2-digit",
+				}).format(new Date(banner.ends_at))}`
+			: null;
+		const lines = [parts.length > 0 ? `Διαθέσιμα: ${parts.join(" · ")}` : null, until].filter(
+			Boolean,
+		) as string[];
+
 		const result = await broadcast(
 			"banner",
 			{
-				title: clip(`${banner.emergency_enabled ? "🚨" : "🌦️"} ${headline}`, TITLE_MAX),
-				label: banner.emergency_enabled ? "🚨 Έκτακτη ενημέρωση" : "🌦️ Ενημέρωση καιρού",
+				title: clip(`${sign} ${headline}`, TITLE_MAX),
+				label: banner.emergency_enabled ? "🚨 Έκτακτη ενημέρωση" : "⚠️ Ενημέρωση καιρού",
 				headline: clip(headline, TITLE_MAX),
-				detail: parts.join(" · ") || undefined,
-				// what is inside, and what a tap does
-				body: `${parts.join(" · ")}\nΠάτα για να δεις τις λεπτομέρειες.`,
+				detail: lines.join("\n") || undefined,
+				// what is inside, until when, and where to read it (the same wording on every device)
+				body: [...lines, "Δες τις λεπτομέρειες στο GreeceWeather.gr"].join("\n"),
 				// the home page: the banner with all its buttons is at the top of it
 				url: "/",
 				tag: `banner-${banner.id}`,

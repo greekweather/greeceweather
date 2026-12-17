@@ -550,10 +550,8 @@ function announceEnabled() {
 	openSettings();
 }
 
+const EMPTY_MESSAGES: InAppMessage[] = [];
+
 export function useMessages() {
-	return useSyncExternalStore(
-		messagesStore.subscribe,
-		messagesStore.get,
-		() => [] as InAppMessage[],
-	);
+	return useSyncExternalStore(messagesStore.subscribe, messagesStore.get, () => EMPTY_MESSAGES);
 }
