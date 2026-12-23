@@ -1031,3 +1031,53 @@
 		text-align: left;
 	}
 }
+
+/* ---- the snow map of Greece ----------------------------------------------------------------- */
+.pmap-segment-wrap {
+	grid-auto-flow: row;
+	grid-auto-columns: auto;
+	grid-template-columns: 1fr;
+}
+
+.smap-reading ul.tool-chances {
+	margin: 4px 0 8px;
+}
+
+.smap-facts {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+	gap: 4px 16px;
+	margin: 0;
+	font-size: 0.9rem;
+}
+
+.smap-line {
+	flex: none;
+	width: 34px;
+	height: 0;
+	border-top: 3px solid;
+	border-radius: 2px;
+}
+
+.smap-line.snow {
+	border-color: #1d4ed8;
+	border-top-width: 4px;
+}
+
+.smap-line.settle {
+	border-color: #6d28d9;
+	border-top-style: dashed;
+}
+
+.smap-line.rain {
+	border-color: #2f9e5b;
+	border-top-style: dashed;
+}
+
+:root[data-theme="dark"] .smap-line.snow {
+	border-color: #93c5fd;
+}
+
+:root[data-theme="dark"] .smap-line.settle {
+	border-color: #e9d5ff;
+}

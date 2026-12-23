@@ -134,94 +134,97 @@ export function isobars(field: Field, interval: number): Polyline[] {
 	const lines: Polyline[] = [];
 
 	for (let level = Math.ceil(min / interval) * interval; level <= max; level += interval) {
-		const segments: [number, number, number, number][] = [];
-
-		for (let r = 0; r < field.rows - 1; r += 1) {
-			for (let c = 0; c < field.cols - 1; c += 1) {
-				const a = field.data[r * field.cols + c]; // south-west
-				const b = field.data[r * field.cols + c + 1]; // south-east
-				const d = field.data[(r + 1) * field.cols + c]; // north-west
-				const e = field.data[(r + 1) * field.cols + c + 1]; // north-east
-
-				if (Number.isNaN(a + b + d + e)) continue;
-
-				const code =
-					(a > level ? 1 : 0) | (b > level ? 2 : 0) | (e > level ? 4 : 0) | (d > level ? 8 : 0);
-
-				if (code === 0 || code === 15) continue;
-
-				const lat = field.lat0 + r * field.step;
-				const lon = field.lon0 + c * field.step;
-				const s = field.step;
-				// where the line crosses each side of the cell
-				const south = (): [number, number] => [lat, lon + (s * (level - a)) / (b - a)];
-				const east = (): [number, number] => [lat + (s * (level - b)) / (e - b), lon + s];
-				const north = (): [number, number] => [lat + s, lon + (s * (level - d)) / (e - d)];
-				const west = (): [number, number] => [lat + (s * (level - a)) / (d - a), lon];
-
-				const add = (p: [number, number], q: [number, number]) =>
-					segments.push([p[0], p[1], q[0], q[1]]);
-
-				switch (code) {
-					case 1:
-					case 14:
-						add(west(), south());
-						break;
-					case 2:
-					case 13:
-						add(south(), east());
-						break;
-					case 3:
-					case 12:
-						add(west(), east());
-						break;
-					case 4:
-					case 11:
-						add(east(), north());
-						break;
-					case 6:
-					case 9:
-						add(south(), north());
-						break;
-					case 7:
-					case 8:
-						add(west(), north());
-						break;
-					case 5: {
-						// a saddle: decided by the value in the middle of the cell
-						const middle = (a + b + d + e) / 4;
-
-						if (middle > level) {
-							add(west(), north());
-							add(south(), east());
-						} else {
-							add(west(), south());
-							add(east(), north());
-						}
-						break;
-					}
-					case 10: {
-						const middle = (a + b + d + e) / 4;
-
-						if (middle > level) {
-							add(west(), south());
-							add(east(), north());
-						} else {
-							add(west(), north());
-							add(south(), east());
-						}
-						break;
-					}
-					default:
-						break;
-				}
-			}
-		}
-
-		for (const points of joinSegments(segments)) lines.push({ level, points });
+		lines.push(...contourLines(field, level));
 	}
 
 	return lines;
+}
+
+/** The lines along which the field equals `level`, as lists of [lat, lon] points. */
+export function contourLines(field: Field, level: number): Polyline[] {
+	const segments: [number, number, number, number][] = [];
+
+	for (let r = 0; r < field.rows - 1; r += 1) {
+		for (let c = 0; c < field.cols - 1; c += 1) {
+			const a = field.data[r * field.cols + c]; // south-west
+			const b = field.data[r * field.cols + c + 1]; // south-east
+			const d = field.data[(r + 1) * field.cols + c]; // north-west
+			const e = field.data[(r + 1) * field.cols + c + 1]; // north-east
+
+			if (Number.isNaN(a + b + d + e)) continue;
+
+			const code = (a > level ? 1 : 0) | (b > level ? 2 : 0) | (e > level ? 4 : 0) | (d > level ? 8 : 0);
+
+			if (code === 0 || code === 15) continue;
+
+			const lat = field.lat0 + r * field.step;
+			const lon = field.lon0 + c * field.step;
+			const s = field.step;
+			// where the line crosses each side of the cell
+			const south = (): [number, number] => [lat, lon + (s * (level - a)) / (b - a)];
+			const east = (): [number, number] => [lat + (s * (level - b)) / (e - b), lon + s];
+			const north = (): [number, number] => [lat + s, lon + (s * (level - d)) / (e - d)];
+			const west = (): [number, number] => [lat + (s * (level - a)) / (d - a), lon];
+
+			const add = (p: [number, number], q: [number, number]) => segments.push([p[0], p[1], q[0], q[1]]);
+
+			switch (code) {
+				case 1:
+				case 14:
+					add(west(), south());
+					break;
+				case 2:
+				case 13:
+					add(south(), east());
+					break;
+				case 3:
+				case 12:
+					add(west(), east());
+					break;
+				case 4:
+				case 11:
+					add(east(), north());
+					break;
+				case 6:
+				case 9:
+					add(south(), north());
+					break;
+				case 7:
+				case 8:
+					add(west(), north());
+					break;
+				case 5: {
+					// a saddle: decided by the value in the middle of the cell
+					const middle = (a + b + d + e) / 4;
+
+					if (middle > level) {
+						add(west(), north());
+						add(south(), east());
+					} else {
+						add(west(), south());
+						add(east(), north());
+					}
+					break;
+				}
+				case 10: {
+					const middle = (a + b + d + e) / 4;
+
+					if (middle > level) {
+						add(west(), south());
+						add(east(), north());
+					} else {
+						add(west(), north());
+						add(south(), east());
+					}
+					break;
+				}
+				default:
+					break;
+			}
+		}
+	}
+
+	return joinSegments(segments).map((points) => ({ level, points }));
 }
 
 // Joins the short segments of one level into long lines, by their end points.

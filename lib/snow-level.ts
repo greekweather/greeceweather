@@ -255,6 +255,23 @@ export function settlingWetBulb(rate: number): number {
 }
 
 /**
+ * How much of the chance to settle is left at an air temperature: all of it at 0 °C and below,
+ * 35% at +1 °C, 10% at +2 °C and almost nothing above +3 °C. Snow on warm ground and in warm air
+ * melts as fast as it falls, even when it is falling.
+ */
+export function settleTemperatureFactor(tempC: number): number {
+	if (tempC <= 0) return 1;
+	if (tempC <= 1) return 1 - 0.65 * tempC;
+	if (tempC <= 2) return 0.35 - 0.25 * (tempC - 1);
+	if (tempC <= 3) return 0.1 - 0.08 * (tempC - 2);
+
+	return 0.02;
+}
+
+/** The air temperature (°C) above which snow does not start to settle: 0 °C for light snowfall, up to +1 °C for heavy. */
+export const settlingAirTemperature = (rate: number) => Math.min(1, Math.max(0, rate) / 4);
+
+/**
  * The Total Totals index, TT = (T850 − T500) + (Td850 − T500), and what it says: the kind of
  * precipitation to expect and a guess of its rate in mm per hour.
  */
@@ -665,6 +682,8 @@ export function estimateSnowLevel(input: SnowInput, measuring = false): SnowResu
 			// the two ways of finding the middle of the sleet band, weighed; the difference moves all three levels
 			disagreement: (1 - weightWet) * (fromFreezing - mid.z),
 			settling: crossing(column, wetOf, settleLimit),
+			// snow does not settle in air above about 0 – 1 °C, whatever the wet-bulb says
+			settlingDry: crossing(column, tempOf, settlingAirTemperature(rate)),
 		};
 	};
 
@@ -738,8 +757,9 @@ export function estimateSnowLevel(input: SnowInput, measuring = false): SnowResu
 		adjustments
 			.filter((adjustment) => adjustment.label !== "Ώρα της ημέρας")
 			.reduce((sum, adjustment) => sum + adjustment.meters, 0);
-	const accumulationRaw = now.settling.z + settleShift;
-	const accumulationAtSurface = now.settling.atSurface && accumulationRaw <= surfaceZ;
+	const accumulationRaw = Math.max(now.settling.z, now.settlingDry.z) + settleShift;
+	const accumulationAtSurface =
+		now.settling.atSurface && now.settlingDry.atSurface && accumulationRaw <= surfaceZ;
 	const accumulationLevel = Math.max(snowLevel, accumulationRaw, surfaceZ);
 
 	// ---- is it possible at all? ------------------------------------------------------------
@@ -955,7 +975,9 @@ export function estimateSnowLevel(input: SnowInput, measuring = false): SnowResu
 		.sort((a, b) => b.probability - a.probability);
 
 	const settleChance =
-		Math.min(cdf(settleLimit - twTarget), raw.snow + raw.sleet) * (1 - warmWeight);
+		Math.min(cdf(settleLimit - twTarget), raw.snow + raw.sleet) *
+		(1 - warmWeight) *
+		settleTemperatureFactor(tTarget);
 
 	// ---- the verdict ---------------------------------------------------------------------
 	const reasons: string[] = [];
@@ -1013,7 +1035,7 @@ export function estimateSnowLevel(input: SnowInput, measuring = false): SnowResu
 	// what it would take: the whole column colder, until snow is the most likely kind at the target
 	let needed: Verdict["needed"] = null;
 
-	if (!impossible && raw.snow < 0.5) {
+	if (!measuring && !impossible && raw.snow < 0.5) {
 		const wanted = (coolK: number) => {
 			const cooled = evaluate(coolK);
 
@@ -1146,7 +1168,7 @@ export function estimateSnowLevel(input: SnowInput, measuring = false): SnowResu
 	}
 
 	notes.push(
-		"Η χιονοστρώση εξαρτάται και από τη θερμοκρασία του εδάφους: το πρώτο χιόνι δεν στρώνει εύκολα σε ζεστό έδαφος, ούτε στα πεδινά με ασθενή υετό.",
+		"Η χιονοστρώση εξαρτάται και από τη θερμοκρασία του αέρα: πάνω από 0 °C μειώνεται γρήγορα (στον 1 °C μένει περίπου το 35% των πιθανοτήτων, στους 2 °C περίπου το 10%). Το πρώτο χιόνι δεν στρώνει εύκολα σε ζεστό έδαφος, ούτε στα πεδινά με ασθενή υετό.",
 	);
 
 	const result: SnowResult = {

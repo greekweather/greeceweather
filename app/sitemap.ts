@@ -43,6 +43,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 			priority: 0.5,
 		},
 		{
+			url: `${siteUrl}/tools/snow-map`,
+			lastModified: new Date(),
+			changeFrequency: "daily" as const,
+			priority: 0.7,
+		},
+		{
 			url: `${siteUrl}/tools/pressure-map`,
 			lastModified: new Date(),
 			changeFrequency: "daily" as const,
