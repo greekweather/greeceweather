@@ -14,6 +14,8 @@ export type PressureData = {
 	/** unix seconds of every frame */
 	times: number[];
 	msl: number[][];
+	/** sea level pressure, only when `msl` holds the temperature at 850 hPa */
+	p?: number[][];
 	u: number[][];
 	v: number[][];
 };

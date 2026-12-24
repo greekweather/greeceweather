@@ -91,7 +91,7 @@ export class PressureScene {
 	times: number[] = [];
 	borders: [number, number][][] = [];
 
-	private frames: { msl: Field[]; u: Field[]; v: Field[] } | null = null;
+	private frames: { msl: Field[]; p?: Field[]; u: Field[]; v: Field[] } | null = null;
 	private fine: Field | null = null;
 	private u: Field | null = null;
 	private v: Field | null = null;
@@ -114,6 +114,7 @@ export class PressureScene {
 	setData(data: PressureData) {
 		this.frames = {
 			msl: data.msl.map((values: number[]) => toField(data, values)),
+			p: data.p?.map((values: number[]) => toField(data, values)),
 			u: data.u.map((values: number[]) => toField(data, values)),
 			v: data.v.map((values: number[]) => toField(data, values)),
 		};
@@ -171,7 +172,12 @@ export class PressureScene {
 		this.v = f === 0 ? frames.v[i0] : blend(frames.v[i0], frames.v[i1], f);
 		this.fine = upsample(msl, this.factor);
 		this.lines = this.layers.isobars ? isobars(this.fine, this.interval) : [];
-		this.centers = findCenters(this.fine);
+		// highs and lows are always of pressure, also on the temperature map
+		const sea = frames.p
+			? upsample(f === 0 ? frames.p[i0] : blend(frames.p[i0], frames.p[i1], f), this.factor)
+			: null;
+		const pressure = this.variable === "msl" ? this.fine : sea;
+		this.centers = pressure ? findCenters(pressure) : [];
 	}
 
 	// the height of the surface at a place, in map units
@@ -440,7 +446,7 @@ export class PressureScene {
 
 		for (const center of this.centers) {
 			const color = center.kind === "H" ? HIGH_COLOR : LOW_COLOR;
-			const z = this.heightOf(center.pressure);
+			const z = this.heightOf(sample(this.fine as Field, center.lat, center.lon));
 			const ground = project(this.view, center.lat, center.lon, z);
 			const top = project(this.view, center.lat, center.lon, z + 5);
 

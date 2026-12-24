@@ -39,7 +39,7 @@ async function fetchBatch(
 		latitude: batch.map((point) => point.lat).join(","),
 		longitude: batch.map((point) => point.lon).join(","),
 		hourly: t850
-			? "temperature_850hPa,wind_speed_850hPa,wind_direction_850hPa"
+			? "temperature_850hPa,wind_speed_850hPa,wind_direction_850hPa,pressure_msl"
 			: "pressure_msl,wind_speed_10m,wind_direction_10m",
 		wind_speed_unit: "ms",
 		timeformat: "unixtime",
@@ -120,6 +120,8 @@ export async function buildPressureData(
 	const frame = () => indexes.map(() => new Array<number>(rows * cols).fill(MISSING));
 	const msl = frame();
 	const u = frame();
+	// on the temperature map, the sea level pressure is kept too, for the highs and lows
+	const p850 = t850 ? frame() : undefined;
 	const v = frame();
 
 	places.forEach((place, pointIndex) => {
@@ -131,7 +133,12 @@ export async function buildPressureData(
 		const speed = pick(hourly, t850 ? "wind_speed_850hPa" : "wind_speed_10m");
 		const direction = pick(hourly, t850 ? "wind_direction_850hPa" : "wind_direction_10m");
 
+		const sea = pick(hourly, "pressure_msl");
+
 		indexes.forEach((hour, f) => {
+			const level = sea?.[hour];
+			if (p850 && typeof level === "number") p850[f][pointIndex] = Math.round(level * 10);
+
 			const p = pressure?.[hour];
 
 			if (typeof p === "number") msl[f][pointIndex] = Math.round(p * 10);
@@ -157,6 +164,7 @@ export async function buildPressureData(
 		cols,
 		times: indexes.map((hour) => times[hour]),
 		msl,
+		p: p850,
 		u,
 		v,
 	};

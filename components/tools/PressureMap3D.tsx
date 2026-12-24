@@ -33,6 +33,8 @@ const degrees = (value: number, positive: string, negative: string) =>
 export function PressureMap3D({ variable = "msl" }: { variable?: "msl" | "t850" }) {
 	const t850 = variable === "t850";
 	const unit = t850 ? "°C" : "hPa";
+	const mark = (kind: "H" | "L") => (t850 ? (kind === "H" ? "Θ" : "Ψ") : kind);
+	const markColor = (kind: "H" | "L") => ((kind === "H") !== t850 ? HIGH_COLOR : LOW_COLOR);
 	const sceneRef = useRef<PressureScene | null>(null);
 
 	if (!sceneRef.current) sceneRef.current = new PressureScene();
@@ -448,7 +450,7 @@ export function PressureMap3D({ variable = "msl" }: { variable?: "msl" | "t850" 
 									["isobars", t850 ? "Ισόθερμες" : "Ισοβαρείς"],
 									[
 										"centers",
-										t850 ? "Θερμά (H) και ψυχρά (L) κέντρα" : "Υψηλές (H) και χαμηλές (L)",
+										t850 ? "Θερμά (Θ) και ψυχρά (Ψ) κέντρα" : "Υψηλές (H) και χαμηλές (L)",
 									],
 									["borders", "Ακτές και σύνορα"],
 								] as [keyof Layers, string][]
@@ -520,11 +522,11 @@ export function PressureMap3D({ variable = "msl" }: { variable?: "msl" | "t850" 
 									: "Οι χαμηλές είναι βαθουλώματα και οι υψηλές λόφοι: όσο χαμηλότερη η πίεση, τόσο βαθύτερο το βαθούλωμα. Οι αριθμοί πάνω στις γραμμές είναι η πίεση σε hPa."}
 							</p>
 							<p className="pmap-marks">
-								<span style={{ color: HIGH_COLOR }}>
-									<b>{"H"}</b> {t850 ? "θερμό κέντρο" : "υψηλή πίεση"}
+								<span style={{ color: markColor("H") }}>
+									<b>{mark("H")}</b> {t850 ? "θερμό κέντρο" : "υψηλή πίεση"}
 								</span>
-								<span style={{ color: LOW_COLOR }}>
-									<b>{"L"}</b> {t850 ? "ψυχρό κέντρο" : "χαμηλή πίεση"}
+								<span style={{ color: markColor("L") }}>
+									<b>{mark("L")}</b> {t850 ? "ψυχρό κέντρο" : "χαμηλή πίεση"}
 								</span>
 							</p>
 						</div>
@@ -532,14 +534,14 @@ export function PressureMap3D({ variable = "msl" }: { variable?: "msl" | "t850" 
 
 					{(lows.length > 0 || highs.length > 0) && (
 						<div className="pmap-summary">
-							<h3>{t850 ? "Θερμά (H) και ψυχρά (L) κέντρα" : "Κέντρα πίεσης"} αυτή την ώρα</h3>
+							<h3>{t850 ? "Θερμά και ψυχρά κέντρα" : "Κέντρα πίεσης"} αυτή την ώρα</h3>
 							<ul>
 								{[...lows, ...highs].map((center) => (
 									<li
 										key={`${center.kind}-${center.lat}-${center.lon}`}
-										style={{ color: center.kind === "H" ? HIGH_COLOR : LOW_COLOR }}
+										style={{ color: markColor(center.kind) }}
 									>
-										<b>{center.kind}</b> {Math.round(center.pressure)} {unit}
+										<b>{mark(center.kind)}</b> {Math.round(center.pressure)} {unit}
 										<span>
 											{degrees(center.lat, "Β", "Ν")} {degrees(center.lon, "Α", "Δ")}
 										</span>
