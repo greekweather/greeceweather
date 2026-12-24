@@ -251,7 +251,7 @@ export function meltingCooling(rate: number): number {
 
 /** The wet-bulb temperature at which snow starts to settle: colder for light snowfall. */
 export function settlingWetBulb(rate: number): number {
-	return -0.5 + 1.0 * (1 - Math.exp(-Math.max(0, rate) / 2));
+	return -0.9 + 0.7 * (1 - Math.exp(-Math.max(0, rate) / 3));
 }
 
 /**
@@ -401,7 +401,9 @@ function crossing(
 ): { z: number; atSurface: boolean } {
 	const first = points[0];
 
-	if (value(first) <= threshold) return { z: first.z, atSurface: true };
+	if (value(first) <= threshold) {
+		return { z: first.z + (value(first) - threshold) / LAPSE, atSurface: true };
+	}
 
 	for (let i = 1; i < points.length; i += 1) {
 		const a = points[i - 1];
@@ -560,9 +562,9 @@ export function estimateSnowLevel(input: SnowInput, measuring = false): SnowResu
 
 	const z850 =
 		z850Given ??
-		(z500Given !== undefined
-			? z500Given - thickness(meanOr(input.t850, input.t500, -12), 850, 500)
-			: ISA_HEIGHTS[850]);
+		// only the 500 hPa height nudges it (the two levels move partly together); the
+		// temperature aloft says nothing about how high the low levels are
+		ISA_HEIGHTS[850] + (z500Given !== undefined ? 0.35 * (z500Given - ISA_HEIGHTS[500]) : 0);
 	const z925 = z850 - thickness(meanOr(input.t925, input.t850, 8), 925, 850);
 	const z700 = z850 + thickness(meanOr(input.t850, input.t700, -3), 850, 700);
 	const z500 = z500Given ?? z700 + thickness(meanOr(input.t700, input.t500, -14), 700, 500);
@@ -747,19 +749,19 @@ export function estimateSnowLevel(input: SnowInput, measuring = false): SnowResu
 	const snowRaw = now.snow.z + total;
 	const rainRaw = now.rain.z + total;
 	const midRaw = now.mid.z + total;
-	const snowAtSurface = now.snow.atSurface && snowRaw <= surfaceZ;
+	const snowAtSurface = snowRaw <= surfaceZ;
 	const snowLevel = Math.max(surfaceZ, snowRaw);
 	const rainLevel = Math.max(surfaceZ, rainRaw);
 
 	// settling uses the same cooling and trend, but not the time of day (it is in its limit)
+	// (night-time cooling is left out; afternoon warming counts for settling too)
 	const settleShift =
-		now.disagreement +
+		total -
 		adjustments
-			.filter((adjustment) => adjustment.label !== "Ώρα της ημέρας")
-			.reduce((sum, adjustment) => sum + adjustment.meters, 0);
+			.filter((adjustment) => adjustment.label === "Ώρα της ημέρας")
+			.reduce((sum, adjustment) => sum + Math.min(0, adjustment.meters), 0);
 	const accumulationRaw = Math.max(now.settling.z, now.settlingDry.z) + settleShift;
-	const accumulationAtSurface =
-		now.settling.atSurface && now.settlingDry.atSurface && accumulationRaw <= surfaceZ;
+	const accumulationAtSurface = accumulationRaw <= surfaceZ;
 	const accumulationLevel = Math.max(snowLevel, accumulationRaw, surfaceZ);
 
 	// ---- is it possible at all? ------------------------------------------------------------
@@ -1173,11 +1175,11 @@ export function estimateSnowLevel(input: SnowInput, measuring = false): SnowResu
 
 	const result: SnowResult = {
 		ok: true,
-		snowLevel: roundTo(snowLevel, 50),
+		snowLevel: Math.floor(snowLevel / 50) * 50,
 		rainLevel: roundTo(rainLevel, 50),
 		low: Math.max(roundTo(surfaceZ, 50), roundTo(snowLevel - spread, 50)),
 		high: roundTo(snowLevel + spread, 50),
-		accumulationLevel: roundTo(accumulationLevel, 50),
+		accumulationLevel: Math.ceil(accumulationLevel / 50) * 50,
 		snowAtSurface: snowAtSurface && !warmLayer,
 		accumulationAtSurface: accumulationAtSurface && !warmLayer,
 		chances,

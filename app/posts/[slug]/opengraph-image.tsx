@@ -1,16 +1,17 @@
 import { ImageResponse } from "next/og";
-import { loadOgFonts, OG_BLUE, OG_NAVY, OG_SIZE, photoDataUri } from "@/lib/og";
+import { loadOgFonts, OG_BLUE, OG_NAVY, photoDataUri } from "@/lib/og";
 import { getPublishedPostBySlug } from "@/lib/posts";
 
 export const alt = "GreeceWeather";
-export const size = OG_SIZE;
+// square: Instagram crops wide cards at the sides
+export const size = { width: 1200, height: 1200 };
 export const contentType = "image/png";
 export const revalidate = 300;
 
 export default async function PostShareImage({ params }: { params: Promise<{ slug: string }> }) {
 	const { slug } = await params;
 	const post = await getPublishedPostBySlug(slug);
-	const [fonts, photo] = await Promise.all([loadOgFonts(), photoDataUri(post?.image_url)]);
+	const [fonts, photo] = await Promise.all([loadOgFonts(), photoDataUri(post?.image_url, size)]);
 
 	const tags = (post?.tags ?? []).slice(0, 3);
 
@@ -31,8 +32,8 @@ export default async function PostShareImage({ params }: { params: Promise<{ slu
 				<img
 					src={photo}
 					alt=""
-					width={OG_SIZE.width}
-					height={OG_SIZE.height}
+					width={size.width}
+					height={size.height}
 					style={{ position: "absolute", left: 0, top: 0 }}
 				/>
 			)}

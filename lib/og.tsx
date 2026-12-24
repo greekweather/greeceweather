@@ -26,7 +26,7 @@ export function loadOgFonts(): Promise<OgFont[]> {
 // Fetches a photo and returns it as a 1200x630 JPEG data URI. The renderer cannot read WebP
 // (which is what uploaded photos are), so every photo goes through sharp. Any failure gives
 // null and the card falls back to the plain background.
-export async function photoDataUri(url: string | null | undefined): Promise<string | null> {
+export async function photoDataUri(url: string | null | undefined, size = OG_SIZE): Promise<string | null> {
 	if (!url || !/^https?:\/\//i.test(url)) return null;
 
 	try {
@@ -35,7 +35,11 @@ export async function photoDataUri(url: string | null | undefined): Promise<stri
 		if (!response.ok) return null;
 
 		const jpeg = await sharp(Buffer.from(await response.arrayBuffer()))
-			.resize(OG_SIZE.width, OG_SIZE.height, { fit: "cover" })
+			// the whole photo is kept; a square card gets navy bands instead of a crop
+			.resize(size.width, size.height, {
+				fit: size.width === size.height ? "contain" : "cover",
+				background: OG_NAVY,
+			})
 			.jpeg({ quality: 78 })
 			.toBuffer();
 

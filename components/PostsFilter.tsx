@@ -26,6 +26,7 @@ export function PostsFilter({ tags }: { tags: string[] }) {
 	const [sort, setSort] = useState("newest");
 	const [search, setSearch] = useState("");
 	const [appliedSearch, setAppliedSearch] = useState("");
+	const [mode, setMode] = useState({ matchCase: false, word: false, phrase: false, accents: false });
 	const [openDropdown, setOpenDropdown] = useState<OpenDropdown>(null);
 
 	const filterRef = useRef<HTMLDivElement>(null);
@@ -88,8 +89,8 @@ export function PostsFilter({ tags }: { tags: string[] }) {
 	}, [search]);
 
 	useEffect(() => {
-		filterCards(category, tag, sort, appliedSearch);
-	}, [category, tag, sort, appliedSearch]);
+		filterCards(category, tag, sort, appliedSearch, mode);
+	}, [category, tag, sort, appliedSearch, mode]);
 
 	useEffect(() => {
 		if (!openDropdown) return;
@@ -139,6 +140,27 @@ export function PostsFilter({ tags }: { tags: string[] }) {
 					</button>
 				))}
 			</div>
+
+			<fieldset className="search-options">
+				<legend>Επιλογές αναζήτησης</legend>
+				{(
+					[
+						["matchCase", "Πεζά/κεφαλαία"],
+						["accents", "Με τόνους"],
+						["word", "Ολόκληρες λέξεις"],
+						["phrase", "Ακριβής φράση"],
+					] as const
+				).map(([key, label]) => (
+					<label key={key}>
+						<input
+							type="checkbox"
+							checked={mode[key]}
+							onChange={(e) => setMode({ ...mode, [key]: e.target.checked })}
+						/>{" "}
+						{label}
+					</label>
+				))}
+			</fieldset>
 
 			<div className="article-filters" ref={filterRef}>
 				<label className="article-search">
@@ -239,7 +261,10 @@ export function PostsFilter({ tags }: { tags: string[] }) {
 	);
 }
 
-function filterCards(category: string, tag: string, sort: string, search: string) {
+function filterCards(category: string, tag: string, sort: string,
+	search: string,
+	mode: { matchCase: boolean; word: boolean; phrase: boolean; accents: boolean },
+) {
 	const grid = document.getElementById("articles-grid");
 
 	if (!grid) return;
@@ -261,11 +286,21 @@ function filterCards(category: string, tag: string, sort: string, search: string
 			grid.appendChild(el);
 		});
 
-	const normalizedSearch = search
-		.trim()
-		.toLocaleLowerCase("el-GR")
-		.normalize("NFD")
-		.replace(/\p{Diacritic}/gu, "");
+	const fold = (text: string) => {
+		let out = text.normalize("NFD");
+		if (!mode.accents) out = out.replace(/\p{Diacritic}/gu, "");
+		if (!mode.matchCase) out = out.toLocaleLowerCase("el-GR").replace(/ς/g, "σ");
+		return out.normalize("NFC");
+	};
+	const query = fold(search.trim());
+	const terms = mode.phrase ? [query] : query.split(/\s+/);
+	const matches = (title: string) =>
+		!query ||
+		terms.every((term) => {
+			if (!mode.word) return title.includes(term);
+			const safe = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+			return new RegExp(`(?<![\\p{L}\\p{N}])${safe}(?![\\p{L}\\p{N}])`, "u").test(title);
+		});
 
 	const selectedCategory = categoryOptions.find((option) => option.value === category);
 
@@ -277,17 +312,14 @@ function filterCards(category: string, tag: string, sort: string, search: string
 			.filter(Boolean)
 			.map((x) => x.trim().toLocaleLowerCase("el-GR"));
 
-		const title = (el.dataset.title || "")
-			.toLocaleLowerCase("el-GR")
-			.normalize("NFD")
-			.replace(/\p{Diacritic}/gu, "");
+		const title = fold(el.dataset.title || "");
 
 		const matchesCategory =
 			category === "all" || categoryTags.some((categoryTag) => tags.includes(categoryTag));
 
 		const matchesTag = tag === "all" || tags.includes(tag);
 
-		const matchesSearch = !normalizedSearch || title.includes(normalizedSearch);
+		const matchesSearch = matches(title);
 
 		el.hidden = !matchesCategory || !matchesTag || !matchesSearch;
 	});
