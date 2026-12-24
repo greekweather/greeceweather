@@ -1081,14 +1081,3 @@
 :root[data-theme="dark"] .smap-line.settle {
 	border-color: #e9d5ff;
 }
-
-.storm-grid {
-	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-	gap: 1rem;
-	margin-bottom: 1.5rem;
-}
-.storm-grid input {
-	display: block;
-	width: 100%;
-}
