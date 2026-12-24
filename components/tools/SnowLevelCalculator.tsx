@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { SkewT } from "@/components/tools/SkewT";
 import { SnowIcon } from "@/components/tools/ToolIcons";
 import {
@@ -191,6 +191,35 @@ export function SnowLevelCalculator() {
 		setPasted(text.slice(0, 200_000));
 		importText(text);
 	}
+
+	// a point chosen on the snow map arrives in the address: fetch its sounding and fill in
+	// biome-ignore lint/correctness/useExhaustiveDependencies: runs once, when the page opens
+	useEffect(() => {
+		const query = new URLSearchParams(window.location.search);
+		if (!query.has("lat")) return;
+		const controller = new AbortController();
+
+		fetch(`/api/weather/sounding?${query}`, { signal: controller.signal })
+			.then(async (response) => {
+				const body = await response.json();
+				if (!response.ok) throw new Error(body.error);
+
+				setPasted(body.text);
+				importText(body.text);
+
+				const [day, clock] = new Date(body.time * 1000)
+					.toLocaleString("sv-SE", { timeZone: "Europe/Athens" })
+					.split(" ");
+				setDate(day);
+				set("time", clock.slice(0, 5));
+				set("precipitation", String(body.precipitation ?? ""));
+			})
+			.catch((error) => {
+				if (!controller.signal.aborted) setImportError(error.message);
+			});
+
+		return () => controller.abort();
+	}, []);
 
 	const input = useMemo<SnowInput>(() => {
 		const factor = WIND_UNITS.find((unit) => unit.id === windUnit)?.factor ?? 1;

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { formatFrame, rgb, topoArcs } from "@/lib/pressure-grid";
 import {
@@ -548,6 +549,13 @@ export function SnowMapGreece() {
 										</li>
 									))}
 							</ul>
+
+							<Link
+								className="button"
+								href={`/tools/snow-level?lat=${reading.lat.toFixed(2)}&lon=${reading.lon.toFixed(2)}&time=${Math.round(scene.time)}`}
+							>
+								Ηχητικό στον υπολογιστή χιονιού
+							</Link>
 
 							<p className="smap-facts">
 								<span>
