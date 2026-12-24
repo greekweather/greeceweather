@@ -174,16 +174,34 @@ export function estimateStorm(input: Partial<StormInput>) {
 	fill("ws500", full.ws);
 	fill("wd500", input.ws500 === undefined ? full.wd : 250);
 
-	const issues: string[] = [];
-	for (const [low, high, km] of [
-		["t850", "t700", 1.55],
-		["t700", "t500", 2.6],
-	] as const) {
-		if ((full[low] - full[high]) / km > 9.8)
-			issues.push(
-				`${NAMES[low]} – ${NAMES[high]}: η πτώση ξεπερνά την ξηρή αδιαβατική. Έλεγξε τις τιμές.`,
-			);
+	// only what was really typed is checked, between neighbouring levels
+	const given = (
+		[
+			["t", 0.1],
+			["t850", 1.46],
+			["t700", 3.01],
+			["t500", 5.57],
+		] as const
+	).filter(([key]) => input[key] !== undefined);
+	const issues: { severity: "error" | "warning"; text: string }[] = [];
+	for (let i = 1; i < given.length; i += 1) {
+		const [low, zLow] = given[i - 1];
+		const [high, zHigh] = given[i];
+		const gamma = (full[low] - full[high]) / (zHigh - zLow);
+		const surface = low === "t";
+		const layer = `Στο στρώμα ${surface ? "επιφάνεια" : NAMES[low]} – ${NAMES[high]} η θερμοκρασία πέφτει ${gamma.toFixed(1).replace(".", ",")} °C ανά km`;
+		if (gamma > (surface ? 12 : 9.8))
+			issues.push({
+				severity: "error",
+				text: `${layer}, περισσότερο από την ξηρή αδιαβατική (9,8 °C/km). Αυτό δεν συμβαίνει στην ατμόσφαιρα.`,
+			});
+		else if (gamma > (surface ? 9.8 : 8.5))
+			issues.push({
+				severity: "warning",
+				text: `${layer}: σπάνιο, μόνο με έντονη θέρμανση ή αστάθεια. Έλεγξε τις τιμές.`,
+			});
 	}
+	const impossible = issues.some((issue) => issue.severity === "error");
 
 	const result = analyseStorm(full);
 	const value = (i: number) => Number.parseFloat(result.indices[i][1]);
@@ -200,7 +218,13 @@ export function estimateStorm(input: Partial<StormInput>) {
 
 	const core: Key[] = ["t", "td", "t850", "t500", "ws500"];
 	const known = core.filter((key) => input[key] !== undefined).length;
-	const confidence = known === 5 && !issues.length ? "good" : known >= 3 ? "fair" : "low";
+	const confidence = impossible
+		? "low"
+		: known === 5 && !issues.length
+			? "good"
+			: known >= 3
+				? "fair"
+				: "low";
 
-	return { ok: true as const, ...result, chances, assumed, issues, confidence };
+	return { ok: true as const, ...result, chances, assumed, issues, impossible, confidence };
 }

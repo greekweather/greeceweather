@@ -11,6 +11,7 @@ import {
 	rgb,
 	sample,
 	surfaceHeight,
+	temperatureColor,
 	toField,
 	upsample,
 	type View,
@@ -77,6 +78,13 @@ export class PressureScene {
 
 	layers: Layers = { wind: true, borders: true, isobars: true, centers: true };
 	interval: 2 | 4 = 4;
+	/** what the surface shows: sea level pressure, or the temperature at 850 hPa */
+	variable: "msl" | "t850" = "msl";
+
+	private heightOf(value: number) {
+		// one degree stands as high as 0.9 hPa
+		return surfaceHeight(this.view, this.variable === "t850" ? 1013.25 + value * 0.9 : value);
+	}
 	dark = false;
 	/** the frame, with a fraction between two frames: 0 is the first */
 	t = 0;
@@ -168,7 +176,7 @@ export class PressureScene {
 
 	// the height of the surface at a place, in map units
 	private zAt(lat: number, lon: number): number {
-		return this.fine ? surfaceHeight(this.view, sample(this.fine, lat, lon)) : 0;
+		return this.fine ? this.heightOf(sample(this.fine, lat, lon)) : 0;
 	}
 
 	/** The pressure (hPa) at a place, or NaN. */
@@ -206,7 +214,7 @@ export class PressureScene {
 
 			for (let c = 0; c < cols; c += 1) {
 				const i = r * cols + c;
-				const z = surfaceHeight(this.view, fine.data[i]);
+				const z = this.heightOf(fine.data[i]);
 				const point = project(this.view, lat, fine.lon0 + c * fine.step, z);
 
 				this.vx[i] = point.x;
@@ -248,7 +256,7 @@ export class PressureScene {
 			const factor = 0.58 + 0.55 * lit;
 			const pressure =
 				(fine.data[i] + fine.data[i + 1] + fine.data[i + cols] + fine.data[i + cols + 1]) / 4;
-			const base = pressureColor(pressure);
+			const base = (this.variable === "t850" ? temperatureColor : pressureColor)(pressure);
 			const color = rgb(
 				[
 					Math.min(255, base[0] * factor),
@@ -363,7 +371,7 @@ export class PressureScene {
 			const screen: { x: number; y: number }[] = [];
 
 			line.points.forEach(([lat, lon]: [number, number], index: number) => {
-				const p = project(this.view, lat, lon, surfaceHeight(this.view, line.level) + 0.06);
+				const p = project(this.view, lat, lon, this.heightOf(line.level) + 0.06);
 
 				screen.push(p);
 
@@ -432,7 +440,7 @@ export class PressureScene {
 
 		for (const center of this.centers) {
 			const color = center.kind === "H" ? HIGH_COLOR : LOW_COLOR;
-			const z = surfaceHeight(this.view, center.pressure);
+			const z = this.heightOf(center.pressure);
 			const ground = project(this.view, center.lat, center.lon, z);
 			const top = project(this.view, center.lat, center.lon, z + 5);
 

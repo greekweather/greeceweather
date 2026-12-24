@@ -15,17 +15,24 @@ export const maxDuration = 60;
 const FRESH_MS = 3 * 60 * 60 * 1000;
 const throttled = createThrottle(60);
 
-let kept: { at: number; data: PressureData } | null = null;
-let loading: Promise<PressureData> | null = null;
+type Slot = {
+	kept: { at: number; data: PressureData } | null;
+	loading: Promise<PressureData> | null;
+};
+const slots: Record<"msl" | "t850", Slot> = {
+	msl: { kept: null, loading: null },
+	t850: { kept: null, loading: null },
+};
 
-async function load(): Promise<PressureData> {
-	loading ??= buildPressureData().finally(() => {
-		loading = null;
+async function load(name: "msl" | "t850"): Promise<PressureData> {
+	const slot = slots[name];
+	slot.loading ??= buildPressureData(fetch, Date.now(), 400, name === "t850").finally(() => {
+		slot.loading = null;
 	});
 
-	const data = await loading;
+	const data = await slot.loading;
 
-	kept = { at: Date.now(), data };
+	slot.kept = { at: Date.now(), data };
 
 	return data;
 }
@@ -37,8 +44,11 @@ export async function GET(request: Request) {
 		return NextResponse.json({ error: "Too many requests" }, { status: 429 });
 	}
 
+	const name = new URL(request.url).searchParams.get("var") === "t850" ? "t850" : "msl";
+	const { kept } = slots[name];
+
 	try {
-		const data = kept && Date.now() - kept.at < FRESH_MS ? kept.data : await load();
+		const data = kept && Date.now() - kept.at < FRESH_MS ? kept.data : await load(name);
 
 		return NextResponse.json(data, { headers: { "Cache-Control": CACHE } });
 	} catch (error) {

@@ -7,6 +7,7 @@ import {
 	type PressureData,
 	pressureColor,
 	rgb,
+	temperatureColor,
 	topoArcs,
 	WIND_STOPS,
 } from "@/lib/pressure-grid";
@@ -29,7 +30,9 @@ function positionOf(times: number[], unix: number): number {
 const degrees = (value: number, positive: string, negative: string) =>
 	`${Math.abs(Math.round(value))}°${value >= 0 ? positive : negative}`;
 
-export function PressureMap3D() {
+export function PressureMap3D({ variable = "msl" }: { variable?: "msl" | "t850" }) {
+	const t850 = variable === "t850";
+	const unit = t850 ? "°C" : "hPa";
 	const sceneRef = useRef<PressureScene | null>(null);
 
 	if (!sceneRef.current) sceneRef.current = new PressureScene();
@@ -65,13 +68,14 @@ export function PressureMap3D() {
 	const load = useCallback(
 		async (first: boolean) => {
 			try {
-				const response = await fetch("/api/weather/pressure");
+				const response = await fetch(`/api/weather/pressure?var=${variable}`);
 
 				if (!response.ok) throw new Error(String(response.status));
 
 				const next = (await response.json()) as PressureData;
 				const keep = first ? null : scene.time;
 
+				scene.variable = variable;
 				scene.setData(next);
 				scene.t = positionOf(next.times, keep ?? Date.now() / 1000);
 				loadedAt.current = Date.now();
@@ -85,7 +89,7 @@ export function PressureMap3D() {
 					setError("Δεν ήταν δυνατή η φόρτωση των δεδομένων πίεσης. Δοκίμασε ξανά σε λίγο.");
 			}
 		},
-		[scene, redraw],
+		[scene, redraw, variable],
 	);
 
 	useEffect(() => {
@@ -383,7 +387,7 @@ export function PressureMap3D() {
 
 					<div className="pmap-controls">
 						<fieldset>
-							<legend>Ισοβαρείς</legend>
+							<legend>{t850 ? "Ισόθερμες" : "Ισοβαρείς"}</legend>
 							<div className="pmap-segment">
 								{([2, 4] as const).map((value) => (
 									<button
@@ -393,7 +397,7 @@ export function PressureMap3D() {
 										onClick={() => setIsobarInterval(value)}
 										aria-pressed={interval === value}
 									>
-										ανά {value} hPa
+										ανά {value} {unit}
 									</button>
 								))}
 							</div>
@@ -431,7 +435,7 @@ export function PressureMap3D() {
 								max={3}
 								step={0.1}
 								value={exaggeration}
-								aria-label="Ύψος του ανάγλυφου της πίεσης"
+								aria-label="Ύψος του ανάγλυφου"
 								onChange={(event) => setExaggeration(Number(event.target.value))}
 							/>
 						</fieldset>
@@ -441,10 +445,13 @@ export function PressureMap3D() {
 							{(
 								[
 									["wind", "Άνεμος (βέλη)"],
-									["isobars", "Ισοβαρείς"],
-									["centers", "Υψηλές (H) και χαμηλές (L)"],
+									["isobars", t850 ? "Ισόθερμες" : "Ισοβαρείς"],
+									[
+										"centers",
+										t850 ? "Θερμά (H) και ψυχρά (L) κέντρα" : "Υψηλές (H) και χαμηλές (L)",
+									],
 									["borders", "Ακτές και σύνορα"],
-								] as const
+								] as [keyof Layers, string][]
 							).map(([key, label]) => (
 								<label key={key}>
 									<input
@@ -460,7 +467,7 @@ export function PressureMap3D() {
 
 					<div className="pmap-legends">
 						<div className="pmap-legend">
-							<h3>Ένταση ανέμου στα 10 m</h3>
+							<h3>Ένταση ανέμου στα {t850 ? "850 hPa" : "10 m"}</h3>
 							<ul>
 								{WIND_STOPS.map(([speed, color], index) => {
 									const next = WIND_STOPS[index + 1]?.[0];
@@ -490,30 +497,34 @@ export function PressureMap3D() {
 						</div>
 
 						<div className="pmap-legend">
-							<h3>Πίεση στη στάθμη της θάλασσας</h3>
+							<h3>{t850 ? "Θερμοκρασία στα 850 hPa" : "Πίεση στη στάθμη της θάλασσας"}</h3>
 							<div
 								className="pmap-bar-colors"
 								style={{
-									background: `linear-gradient(90deg, ${[960, 980, 1000, 1013, 1025, 1040, 1055]
-										.map((p) => rgb(pressureColor(p)))
+									background: `linear-gradient(90deg, ${(t850
+										? [-25, -15, -5, 0, 8, 18, 28]
+										: [960, 980, 1000, 1013, 1025, 1040, 1055]
+									)
+										.map((p) => rgb((t850 ? temperatureColor : pressureColor)(p)))
 										.join(",")})`,
 								}}
 							/>
 							<div className="pmap-bar-scale">
-								<span>960</span>
-								<span>1013</span>
-								<span>1055 hPa</span>
+								<span>{t850 ? "−25" : 960}</span>
+								<span>{t850 ? 0 : 1013}</span>
+								<span>{t850 ? "28 °C" : "1055 hPa"}</span>
 							</div>
 							<p className="tool-muted">
-								Οι χαμηλές είναι βαθουλώματα και οι υψηλές λόφοι: όσο χαμηλότερη η πίεση, τόσο
-								βαθύτερο το βαθούλωμα. Οι αριθμοί πάνω στις γραμμές είναι η πίεση σε hPa.
+								{t850
+									? "Οι ψυχρές εισβολές φαίνονται ως μπλε κοιλάδες και οι θερμές ως κόκκινοι λόφοι. Οι αριθμοί στις γραμμές είναι η θερμοκρασία σε °C."
+									: "Οι χαμηλές είναι βαθουλώματα και οι υψηλές λόφοι: όσο χαμηλότερη η πίεση, τόσο βαθύτερο το βαθούλωμα. Οι αριθμοί πάνω στις γραμμές είναι η πίεση σε hPa."}
 							</p>
 							<p className="pmap-marks">
 								<span style={{ color: HIGH_COLOR }}>
-									<b>H</b> υψηλή πίεση
+									<b>{"H"}</b> {t850 ? "θερμό κέντρο" : "υψηλή πίεση"}
 								</span>
 								<span style={{ color: LOW_COLOR }}>
-									<b>L</b> χαμηλή πίεση
+									<b>{"L"}</b> {t850 ? "ψυχρό κέντρο" : "χαμηλή πίεση"}
 								</span>
 							</p>
 						</div>
@@ -521,14 +532,14 @@ export function PressureMap3D() {
 
 					{(lows.length > 0 || highs.length > 0) && (
 						<div className="pmap-summary">
-							<h3>Κέντρα πίεσης αυτή την ώρα</h3>
+							<h3>{t850 ? "Θερμά (H) και ψυχρά (L) κέντρα" : "Κέντρα πίεσης"} αυτή την ώρα</h3>
 							<ul>
 								{[...lows, ...highs].map((center) => (
 									<li
 										key={`${center.kind}-${center.lat}-${center.lon}`}
 										style={{ color: center.kind === "H" ? HIGH_COLOR : LOW_COLOR }}
 									>
-										<b>{center.kind}</b> {Math.round(center.pressure)} hPa
+										<b>{center.kind}</b> {Math.round(center.pressure)} {unit}
 										<span>
 											{degrees(center.lat, "Β", "Ν")} {degrees(center.lon, "Α", "Δ")}
 										</span>

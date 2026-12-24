@@ -33,11 +33,14 @@ async function fetchBatch(
 	batch: { lat: number; lon: number }[],
 	fetcher: typeof fetch,
 	model: string | null,
+	t850: boolean,
 ): Promise<Place[]> {
 	const params = new URLSearchParams({
 		latitude: batch.map((point) => point.lat).join(","),
 		longitude: batch.map((point) => point.lon).join(","),
-		hourly: "pressure_msl,wind_speed_10m,wind_direction_10m",
+		hourly: t850
+			? "temperature_850hPa,wind_speed_850hPa,wind_direction_850hPa"
+			: "pressure_msl,wind_speed_10m,wind_direction_10m",
 		wind_speed_unit: "ms",
 		timeformat: "unixtime",
 		timezone: "GMT",
@@ -62,6 +65,7 @@ export async function buildPressureData(
 	fetcher: typeof fetch = fetch,
 	now = Date.now(),
 	pauseMs = 400,
+	t850 = false,
 ): Promise<PressureData> {
 	const points = gridPoints();
 	const places: Place[] = [];
@@ -71,7 +75,7 @@ export async function buildPressureData(
 		const batch = points.slice(i, i + BATCH);
 
 		try {
-			places.push(...(await fetchBatch(batch, fetcher, model)));
+			places.push(...(await fetchBatch(batch, fetcher, model, t850)));
 		} catch (error) {
 			// Too many requests: asking again with another model would only make it worse.
 			if (String(error).includes("429")) throw error;
@@ -123,9 +127,9 @@ export async function buildPressureData(
 
 		if (!hourly) return;
 
-		const pressure = pick(hourly, "pressure_msl");
-		const speed = pick(hourly, "wind_speed_10m");
-		const direction = pick(hourly, "wind_direction_10m");
+		const pressure = pick(hourly, t850 ? "temperature_850hPa" : "pressure_msl");
+		const speed = pick(hourly, t850 ? "wind_speed_850hPa" : "wind_speed_10m");
+		const direction = pick(hourly, t850 ? "wind_direction_850hPa" : "wind_direction_10m");
 
 		indexes.forEach((hour, f) => {
 			const p = pressure?.[hour];

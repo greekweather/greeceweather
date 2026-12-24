@@ -426,6 +426,17 @@ function ramp(
 /** The colour of a surface at a pressure: reds for lows, blues for highs. */
 export const pressureColor = (hPa: number) => ramp(PRESSURE_STOPS, hPa);
 
+const TEMPERATURE_STOPS: [number, [number, number, number]][] = [
+	[-25, [94, 60, 153]],
+	[-15, [44, 100, 190]],
+	[-5, [120, 185, 225]],
+	[0, [236, 236, 236]],
+	[8, [250, 215, 110]],
+	[18, [230, 110, 50]],
+	[28, [160, 30, 40]],
+];
+export const temperatureColor = (celsius: number) => ramp(TEMPERATURE_STOPS, celsius);
+
 /** The wind scale of the map, and of its legend: speed in m/s, colour. */
 export const WIND_STOPS: [number, [number, number, number]][] = [
 	[0, [120, 170, 215]],

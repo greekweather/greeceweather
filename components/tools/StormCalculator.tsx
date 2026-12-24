@@ -19,15 +19,19 @@ const FIELDS: [keyof StormInput, string, number, string][] = [
 ];
 
 const GROUPS: { title: string; hint: string; keys: (keyof StormInput)[] }[] = [
-	{ title: "Στο έδαφος", hint: "Τιμές στα 2 m.", keys: ["t", "td"] },
+	{
+		title: "Στο έδαφος",
+		hint: "Η θερμοκρασία και η υγρασία κοντά στο έδαφος, το «καύσιμο» της καταιγίδας. Όσο ψηλότερο το σημείο δρόσου, τόσο περισσότερη ενέργεια.",
+		keys: ["t", "td"],
+	},
 	{
 		title: "Ανώτερα στρώματα",
-		hint: "Θερμοκρασία και σημείο δρόσου από το μοντέλο.",
+		hint: "Δείχνουν πόσο γρήγορα ψύχεται ο αέρας με το ύψος. Ο ψυχρός αέρας στα 500 hPa αυξάνει την αστάθεια, ο ξηρός στα 700 hPa τις ριπές.",
 		keys: ["t850", "td850", "t700", "td700", "t500"],
 	},
 	{
 		title: "Άνεμος",
-		hint: "Κατεύθυνση: από πού φυσάει (0° = βορράς, 90° = ανατολή).",
+		hint: "Η διαφορά του ανέμου εδάφους και 500 hPa (διάτμηση) δείχνει αν η καταιγίδα θα οργανωθεί και θα κρατήσει. Κατεύθυνση: από πού φυσάει (0° = βορράς, 90° = ανατολή).",
 		keys: ["ws", "wd", "ws500", "wd500"],
 	},
 ];
@@ -78,7 +82,14 @@ export function StormCalculator() {
 	const result = typed && !notNumbers ? estimateStorm(values) : null;
 	const type = result?.ok ? result.threats[0][1] : "";
 	// the same colours as the snow verdict: calm, caution, danger
-	const step = type.startsWith("Οργανωμένες") ? 3 : type.startsWith("Δεν") ? 0 : 2;
+	const impossible = result?.ok ? result.impossible : false;
+	const step = impossible
+		? 5
+		: type.startsWith("Οργανωμένες")
+			? 3
+			: type.startsWith("Δεν")
+				? 0
+				: 2;
 
 	function importText(raw: string) {
 		const parsed = parseSounding(raw);
@@ -131,7 +142,7 @@ export function StormCalculator() {
 						<div className={`tool-verdict step-${step}`}>
 							<p className="tool-verdict-title">
 								<span>Τύπος καταιγίδας</span>
-								<strong>{type}</strong>
+								<strong>{impossible ? "Αδύνατος συνδυασμός τιμών" : type}</strong>
 							</p>
 						</div>
 
@@ -150,12 +161,18 @@ export function StormCalculator() {
 						{result.issues.length > 0 && (
 							<ul className="tool-warnings" role="alert">
 								{result.issues.map((issue) => (
-									<li key={issue}>{issue}</li>
+									<li key={issue.text} className={issue.severity}>
+										{issue.text}
+									</li>
 								))}
 							</ul>
 						)}
 
-						{[result.threats.slice(1), result.indices].map((rows) => (
+						{impossible && (
+							<p className="tool-muted">Θεωρητικό αποτέλεσμα, αν οι τιμές ήταν σωστές:</p>
+						)}
+
+						{[result.threats.slice(impossible ? 0 : 1), result.indices].map((rows) => (
 							<dl className="tool-facts" key={rows[0][0]}>
 								{rows.map(([name, value]) => (
 									<div key={name}>
