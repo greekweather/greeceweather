@@ -16,6 +16,10 @@ export type SoundingValues = {
 	t700?: number;
 	rh700?: number;
 	t500?: number;
+	td850?: number;
+	td700?: number;
+	windDirection500?: number;
+	windSpeed500Kmh?: number;
 	/** dam */
 	z850?: number;
 	/** dam */
@@ -362,6 +366,28 @@ export function parseSounding(text: string): ParsedSounding {
 		at(700, (point) => point.rh),
 		0,
 	);
+
+	const dewAt = (level: number) =>
+		round(
+			at(
+				level,
+				(point) =>
+					point.td ??
+					(point.rh !== undefined ? dewPointFromHumidity(point.t, point.rh) : undefined),
+			),
+			1,
+		);
+	values.td850 = dewAt(850);
+	values.td700 = dewAt(700);
+	// the wind of the level closest to 500 hPa, if there is one within 30 hPa of it
+	const upper = points
+		.map((point, index) => ({ off: Math.abs(point.p - 500), wind: sortedExtras[index] }))
+		.filter((e) => e.off <= 30 && e.wind?.dir !== undefined && Number.isFinite(e.wind.speed))
+		.sort((a, b) => a.off - b.off)[0]?.wind;
+	if (upper) {
+		values.windDirection500 = round(upper.dir, 0);
+		values.windSpeed500Kmh = round(upper.speed, 0);
+	}
 
 	const z850 = at(850, (point) => point.z);
 	const z500 = at(500, (point) => point.z);

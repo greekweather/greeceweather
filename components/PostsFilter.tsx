@@ -26,7 +26,12 @@ export function PostsFilter({ tags }: { tags: string[] }) {
 	const [sort, setSort] = useState("newest");
 	const [search, setSearch] = useState("");
 	const [appliedSearch, setAppliedSearch] = useState("");
-	const [mode, setMode] = useState({ matchCase: false, word: false, phrase: false, accents: false });
+	const [mode, setMode] = useState({
+		matchCase: false,
+		word: false,
+		phrase: false,
+		accents: false,
+	});
 	const [openDropdown, setOpenDropdown] = useState<OpenDropdown>(null);
 
 	const filterRef = useRef<HTMLDivElement>(null);
@@ -261,7 +266,10 @@ export function PostsFilter({ tags }: { tags: string[] }) {
 	);
 }
 
-function filterCards(category: string, tag: string, sort: string,
+function filterCards(
+	category: string,
+	tag: string,
+	sort: string,
 	search: string,
 	mode: { matchCase: boolean; word: boolean; phrase: boolean; accents: boolean },
 ) {

@@ -26,7 +26,10 @@ export function loadOgFonts(): Promise<OgFont[]> {
 // Fetches a photo and returns it as a 1200x630 JPEG data URI. The renderer cannot read WebP
 // (which is what uploaded photos are), so every photo goes through sharp. Any failure gives
 // null and the card falls back to the plain background.
-export async function photoDataUri(url: string | null | undefined, size = OG_SIZE): Promise<string | null> {
+export async function photoDataUri(
+	url: string | null | undefined,
+	size = OG_SIZE,
+): Promise<string | null> {
 	if (!url || !/^https?:\/\//i.test(url)) return null;
 
 	try {
