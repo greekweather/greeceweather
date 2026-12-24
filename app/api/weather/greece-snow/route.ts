@@ -43,7 +43,10 @@ export async function GET(request: Request) {
 		log.error("weather.snow.failed", { ...requestFields(request), error: safeError(error) });
 
 		// older data is better than none
-		if (kept) return NextResponse.json(kept.data, { headers: { "Cache-Control": "public, s-maxage=300" } });
+		if (kept)
+			return NextResponse.json(kept.data, {
+				headers: { "Cache-Control": "public, s-maxage=300" },
+			});
 
 		return NextResponse.json(
 			{ error: "Weather data is not available" },

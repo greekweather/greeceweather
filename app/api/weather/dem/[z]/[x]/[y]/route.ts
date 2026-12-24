@@ -1,5 +1,5 @@
-import { DEM_TILES, DEM_ZOOM } from "@/lib/snow-map";
 import { log, safeError } from "@/lib/log";
+import { DEM_TILES, DEM_ZOOM } from "@/lib/snow-map";
 
 // The terrain under the snow map: Terrarium elevation tiles (open data on AWS: Mapzen terrain
 // tiles from SRTM, EU-DEM and others). They are taken here, on the server, and kept for a year,
@@ -37,12 +37,16 @@ export async function GET(
 		return new Response(await response.arrayBuffer(), {
 			headers: {
 				"Content-Type": "image/png",
-				"Cache-Control": "public, s-maxage=31536000, max-age=86400, stale-while-revalidate=31536000",
+				"Cache-Control":
+					"public, s-maxage=31536000, max-age=86400, stale-while-revalidate=31536000",
 			},
 		});
 	} catch (error) {
 		log.error("weather.dem.failed", { tile: `${zoom}/${tx}/${ty}`, error: safeError(error) });
 
-		return Response.json({ error: "Tile not available" }, { status: 502, headers: { "Cache-Control": "no-store" } });
+		return Response.json(
+			{ error: "Tile not available" },
+			{ status: 502, headers: { "Cache-Control": "no-store" } },
+		);
 	}
 }

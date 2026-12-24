@@ -193,8 +193,14 @@ export function demFromTiles(
 
 		if (!tile) return null;
 
-		const px = Math.min(tile.width - 1, Math.max(0, Math.round((x - Math.floor(x)) * tile.width - 0.5)));
-		const py = Math.min(tile.height - 1, Math.max(0, Math.round((y - Math.floor(y)) * tile.height - 0.5)));
+		const px = Math.min(
+			tile.width - 1,
+			Math.max(0, Math.round((x - Math.floor(x)) * tile.width - 0.5)),
+		);
+		const py = Math.min(
+			tile.height - 1,
+			Math.max(0, Math.round((y - Math.floor(y)) * tile.height - 0.5)),
+		);
 		const i = (py * tile.width + px) * 4;
 
 		return tile.data[i] * 256 + tile.data[i + 1] + tile.data[i + 2] / 256 - 32768;
@@ -232,7 +238,9 @@ export function demFromTiles(
 		}
 	}
 
-	return found > rows * cols * 0.9 ? { rows, cols, lat0: GREECE.lat0, lon0: GREECE.lon0, step, data } : null;
+	return found > rows * cols * 0.9
+		? { rows, cols, lat0: GREECE.lat0, lon0: GREECE.lon0, step, data }
+		: null;
 }
 
 /** The height of the terrain at a place, m. */
@@ -240,7 +248,13 @@ export const terrainAt = (dem: Dem, lat: number, lon: number) => sample(dem, lat
 
 // ---- places on the map -------------------------------------------------------------------------------
 
-export const PLACES: { name: string; lat: number; lon: number; kind: "city" | "peak"; height?: number }[] = [
+export const PLACES: {
+	name: string;
+	lat: number;
+	lon: number;
+	kind: "city" | "peak";
+	height?: number;
+}[] = [
 	{ name: "Αθήνα", lat: 37.98, lon: 23.73, kind: "city" },
 	{ name: "Θεσσαλονίκη", lat: 40.64, lon: 22.94, kind: "city" },
 	{ name: "Πάτρα", lat: 38.25, lon: 21.73, kind: "city" },

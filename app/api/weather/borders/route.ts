@@ -26,6 +26,9 @@ export async function GET(request: Request) {
 	} catch (error) {
 		log.error("weather.borders.failed", { error: safeError(error) });
 
-		return Response.json({ error: "Borders are not available" }, { status: 502, headers: { "Cache-Control": "no-store" } });
+		return Response.json(
+			{ error: "Borders are not available" },
+			{ status: 502, headers: { "Cache-Control": "no-store" } },
+		);
 	}
 }

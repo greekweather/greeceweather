@@ -10,8 +10,8 @@ import {
 } from "@/lib/pressure-grid";
 import {
 	type Chances,
-	chancesAt,
 	type Column,
+	chancesAt,
 	type Dem,
 	GREECE,
 	KIND_COLOR,
@@ -28,7 +28,13 @@ import {
 
 export type Layer = "type" | "snow" | "settle";
 
-export type Lines = { snow: boolean; rain: boolean; settle: boolean; borders: boolean; places: boolean };
+export type Lines = {
+	snow: boolean;
+	rain: boolean;
+	settle: boolean;
+	borders: boolean;
+	places: boolean;
+};
 
 type Ctx = CanvasRenderingContext2D;
 type Rgb = [number, number, number];
@@ -90,14 +96,22 @@ function ramp(stops: [number, Rgb][], value: number): Rgb {
 			const [v1, c1] = stops[i];
 			const t = (value - v0) / (v1 - v0);
 
-			return [c0[0] + (c1[0] - c0[0]) * t, c0[1] + (c1[1] - c0[1]) * t, c0[2] + (c1[2] - c0[2]) * t];
+			return [
+				c0[0] + (c1[0] - c0[0]) * t,
+				c0[1] + (c1[1] - c0[1]) * t,
+				c0[2] + (c1[2] - c0[2]) * t,
+			];
 		}
 	}
 
 	return stops[stops.length - 1][1];
 }
 
-const mix = (a: Rgb, b: Rgb, t: number): Rgb => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const mix = (a: Rgb, b: Rgb, t: number): Rgb => [
+	a[0] + (b[0] - a[0]) * t,
+	a[1] + (b[1] - a[1]) * t,
+	a[2] + (b[2] - a[2]) * t,
+];
 
 export const LAYER_RAMPS = { snow: SNOW_RAMP, settle: SETTLE_RAMP };
 
@@ -131,7 +145,8 @@ export class SnowScene {
 	selected: { lat: number; lon: number } | null = null;
 
 	private frames: Record<Variable, Float32Array>[] = [];
-	private grid: { rows: number; cols: number; lat0: number; lon0: number; step: number } | null = null;
+	private grid: { rows: number; cols: number; lat0: number; lon0: number; step: number } | null =
+		null;
 	private elevFallback: Dem | null = null;
 	private dem: Dem | null = null;
 	private stride = 1;
@@ -151,14 +166,28 @@ export class SnowScene {
 	private dSnow: Field | null = null;
 	private dRain: Field | null = null;
 	private dAcc: Field | null = null;
-	private lineCache: { snow: Polyline[]; rain: Polyline[]; settle: Polyline[] } = { snow: [], rain: [], settle: [] };
+	private lineCache: { snow: Polyline[]; rain: Polyline[]; settle: Polyline[] } = {
+		snow: [],
+		rain: [],
+		settle: [],
+	};
 
 	get frameCount() {
 		return this.frames.length;
 	}
 
 	setData(data: SnowMapData) {
-		const scale: Record<Variable, number> = { snow: 1, rain: 1, acc: 1, spread: 1, ice: 1, warm: 1, t0: 10, lapse: 10, pr: 10 };
+		const scale: Record<Variable, number> = {
+			snow: 1,
+			rain: 1,
+			acc: 1,
+			spread: 1,
+			ice: 1,
+			warm: 1,
+			t0: 10,
+			lapse: 10,
+			pr: 10,
+		};
 
 		this.frames = data.times.map((_, f) => {
 			const frame = {} as Record<Variable, Float32Array>;
@@ -167,7 +196,8 @@ export class SnowScene {
 				const source = data[key][f];
 				const out = new Float32Array(source.length);
 
-				for (let i = 0; i < source.length; i += 1) out[i] = source[i] === -32768 ? Number.NaN : source[i] / scale[key];
+				for (let i = 0; i < source.length; i += 1)
+					out[i] = source[i] === -32768 ? Number.NaN : source[i] / scale[key];
 
 				frame[key] = out;
 			}
@@ -175,7 +205,13 @@ export class SnowScene {
 			return frame;
 		});
 		this.times = data.times;
-		this.grid = { rows: data.rows, cols: data.cols, lat0: data.lat0, lon0: data.lon0, step: data.step };
+		this.grid = {
+			rows: data.rows,
+			cols: data.cols,
+			lat0: data.lat0,
+			lon0: data.lon0,
+			step: data.step,
+		};
 		this.t = Math.min(this.t, Math.max(0, data.times.length - 1));
 		this.preparedKey = "";
 
@@ -185,18 +221,24 @@ export class SnowScene {
 
 		this.elevFallback = upsample(elev, factor);
 
-		if (!this.dem) this.useDem(this.elevFallback);
+		if (!this.dem) this.setDem(this.elevFallback);
 	}
 
 	/** The terrain: a height model over Greece, on a regular grid. */
-	useDem(dem: Dem) {
+	setDem(dem: Dem) {
 		this.dem = dem;
 		this.rebuildMesh();
 	}
 
 	setBorders(arcs: [number, number][][]) {
 		this.borders = arcs.filter((arc) =>
-			arc.some(([lon, lat]) => lon > GREECE.lon0 - 1 && lon < GREECE.lon1 + 1 && lat > GREECE.lat0 - 1 && lat < GREECE.lat1 + 1),
+			arc.some(
+				([lon, lat]) =>
+					lon > GREECE.lon0 - 1 &&
+					lon < GREECE.lon1 + 1 &&
+					lat > GREECE.lat0 - 1 &&
+					lat < GREECE.lat1 + 1,
+			),
 		);
 	}
 
@@ -369,7 +411,8 @@ export class SnowScene {
 						const value = this.layer === "snow" ? chances.snow : chances.settle;
 						const colorRamp = this.layer === "snow" ? SNOW_RAMP : SETTLE_RAMP;
 
-						color = value < 0.02 ? land : mix(land, ramp(colorRamp, value), (0.25 + 0.7 * value) * sea);
+						color =
+							value < 0.02 ? land : mix(land, ramp(colorRamp, value), (0.25 + 0.7 * value) * sea);
 					}
 				} else {
 					dSnow[i] = Number.NaN;
@@ -383,7 +426,14 @@ export class SnowScene {
 			}
 		}
 
-		const field = (data: Float32Array): Field => ({ rows, cols, lat0: GREECE.lat0, lon0: GREECE.lon0, step: this.step, data });
+		const field = (data: Float32Array): Field => ({
+			rows,
+			cols,
+			lat0: GREECE.lat0,
+			lon0: GREECE.lon0,
+			step: this.step,
+			data,
+		});
 
 		this.dSnow = field(dSnow);
 		this.dRain = field(dRain);
@@ -398,7 +448,10 @@ export class SnowScene {
 	}
 
 	setLines(lines: Lines) {
-		const changed = lines.snow !== this.lines.snow || lines.rain !== this.lines.rain || lines.settle !== this.lines.settle;
+		const changed =
+			lines.snow !== this.lines.snow ||
+			lines.rain !== this.lines.rain ||
+			lines.settle !== this.lines.settle;
 
 		this.lines = lines;
 
@@ -446,7 +499,8 @@ export class SnowScene {
 			for (let c = 0; c < cols - 1; c += 1) quads.push(r * cols + c);
 		}
 
-		const depthOf = (i: number) => this.vd[i] + this.vd[i + 1] + this.vd[i + cols] + this.vd[i + cols + 1];
+		const depthOf = (i: number) =>
+			this.vd[i] + this.vd[i + 1] + this.vd[i + cols] + this.vd[i + cols + 1];
 
 		quads.sort((a, b) => depthOf(a) - depthOf(b));
 
@@ -457,10 +511,13 @@ export class SnowScene {
 			const r = Math.floor(i / cols);
 			const lat = GREECE.lat0 + r * this.step;
 			const dx = this.step * Math.cos((lat * Math.PI) / 180);
-			const dzdx = (this.vz[i + 1] + this.vz[i + cols + 1] - this.vz[i] - this.vz[i + cols]) / 2 / dx;
-			const dzdy = (this.vz[i + cols] + this.vz[i + cols + 1] - this.vz[i] - this.vz[i + 1]) / 2 / this.step;
+			const dzdx =
+				(this.vz[i + 1] + this.vz[i + cols + 1] - this.vz[i] - this.vz[i + cols]) / 2 / dx;
+			const dzdy =
+				(this.vz[i + cols] + this.vz[i + cols + 1] - this.vz[i] - this.vz[i + 1]) / 2 / this.step;
 			const length = Math.hypot(dzdx, dzdy, 1);
-			const lit = (-dzdx * LIGHT_DIRECTION[0] - dzdy * LIGHT_DIRECTION[1] + LIGHT_DIRECTION[2]) / length;
+			const lit =
+				(-dzdx * LIGHT_DIRECTION[0] - dzdy * LIGHT_DIRECTION[1] + LIGHT_DIRECTION[2]) / length;
 			const factor = 0.62 + 0.5 * lit;
 			const corners = [i, i + 1, i + cols, i + cols + 1];
 			let red = 0;
@@ -473,7 +530,11 @@ export class SnowScene {
 				blue += this.colors[corner * 3 + 2];
 			}
 
-			const color = rgb([Math.min(255, (red / 4) * factor), Math.min(255, (green / 4) * factor), Math.min(255, (blue / 4) * factor)]);
+			const color = rgb([
+				Math.min(255, (red / 4) * factor),
+				Math.min(255, (green / 4) * factor),
+				Math.min(255, (blue / 4) * factor),
+			]);
 
 			ctx.beginPath();
 			ctx.moveTo(this.vx[i], this.vy[i]);
@@ -493,7 +554,9 @@ export class SnowScene {
 	}
 
 	private lineToScreen(points: [number, number][], lift: number) {
-		return points.map(([lat, lon]) => project(this.view, lat, lon, this.units(this.terrain(lat, lon)) + lift));
+		return points.map(([lat, lon]) =>
+			project(this.view, lat, lon, this.units(this.terrain(lat, lon)) + lift),
+		);
 	}
 
 	private drawBorders(ctx: Ctx, palette: typeof LIGHT) {
@@ -555,7 +618,8 @@ export class SnowScene {
 		};
 
 		if (this.lines.rain) draw(this.lineCache.rain, "#2f9e5b", 1.7, [6, 4]);
-		if (this.lines.settle) draw(this.lineCache.settle, this.dark ? "#e9d5ff" : "#6d28d9", 1.9, [3, 3]);
+		if (this.lines.settle)
+			draw(this.lineCache.settle, this.dark ? "#e9d5ff" : "#6d28d9", 1.9, [3, 3]);
 		if (this.lines.snow) draw(this.lineCache.snow, palette.snowLine, 3, []);
 	}
 
@@ -653,7 +717,10 @@ export class SnowScene {
 
 		if (best < 0) return null;
 
-		return { lat: GREECE.lat0 + Math.floor(best / this.cols) * this.step, lon: GREECE.lon0 + (best % this.cols) * this.step };
+		return {
+			lat: GREECE.lat0 + Math.floor(best / this.cols) * this.step,
+			lon: GREECE.lon0 + (best % this.cols) * this.step,
+		};
 	}
 
 	// ---- the camera ----------------------------------------------------------------------------------

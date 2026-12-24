@@ -13,7 +13,7 @@ import {
 	type Kind,
 	type SnowMapData,
 } from "@/lib/snow-map";
-import { type Layer, LAYER_RAMPS, type Lines, SnowScene } from "@/lib/snow-map-render";
+import { LAYER_RAMPS, type Layer, type Lines, SnowScene } from "@/lib/snow-map-render";
 
 const REFRESH_MS = 30 * 60 * 1000;
 const SECONDS_PER_FRAME = 1.3;
@@ -68,7 +68,9 @@ async function loadTerrain() {
 }
 
 const levelText = (meters: number) =>
-	meters <= -100 ? "κάτω από τη στάθμη της θάλασσας" : `${Math.max(0, Math.round(meters / 50) * 50)} m`;
+	meters <= -100
+		? "κάτω από τη στάθμη της θάλασσας"
+		: `${Math.max(0, Math.round(meters / 50) * 50)} m`;
 
 type Reading = { lat: number; lon: number; z: number; column: Column; chances: Chances };
 
@@ -98,7 +100,13 @@ export function SnowMapGreece() {
 	const [position, setPosition] = useState(0);
 	const [playing, setPlaying] = useState(false);
 	const [layer, setLayer] = useState<Layer>("type");
-	const [lines, setLines] = useState<Lines>({ snow: true, rain: false, settle: true, borders: true, places: true });
+	const [lines, setLines] = useState<Lines>({
+		snow: true,
+		rain: false,
+		settle: true,
+		borders: true,
+		places: true,
+	});
 	const [exaggeration, setExaggeration] = useState(10);
 	const [reading, setReading] = useState<Reading | null>(null);
 
@@ -157,7 +165,7 @@ export function SnowMapGreece() {
 			.then((dem) => {
 				if (cancelled || !dem) return;
 
-				scene.useDem(dem);
+				scene.setDem(dem);
 				redraw();
 			})
 			.catch(() => {});
@@ -194,7 +202,9 @@ export function SnowMapGreece() {
 
 		const resize = () => {
 			const width = Math.max(280, Math.round(wrap.clientWidth));
-			const height = Math.round(Math.min(720, Math.max(400, width < 700 ? width * 1.1 : width * 0.66)));
+			const height = Math.round(
+				Math.min(720, Math.max(400, width < 700 ? width * 1.1 : width * 0.66)),
+			);
 			const ratio = Math.min(2, window.devicePixelRatio || 1);
 
 			for (const canvas of [base, overlay]) {
@@ -229,7 +239,10 @@ export function SnowMapGreece() {
 
 		const themeObserver = new MutationObserver(theme);
 
-		themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+		themeObserver.observe(document.documentElement, {
+			attributes: true,
+			attributeFilter: ["data-theme"],
+		});
 
 		const onWheel = (event: WheelEvent) => {
 			event.preventDefault();
@@ -372,7 +385,7 @@ export function SnowMapGreece() {
 	return (
 		<div className="pmap">
 			<div className="pmap-stage" ref={wrapRef}>
-				<canvas ref={baseRef} className="pmap-canvas" aria-hidden="true" />
+				<canvas ref={baseRef} className="pmap-canvas" />
 				<canvas
 					ref={overlayRef}
 					className="pmap-canvas pmap-top"
@@ -399,7 +412,12 @@ export function SnowMapGreece() {
 			{data && (
 				<>
 					<div className="pmap-bar">
-						<button type="button" className="button" onClick={() => setPlaying((current) => !current)} aria-pressed={playing}>
+						<button
+							type="button"
+							className="button"
+							onClick={() => setPlaying((current) => !current)}
+							aria-pressed={playing}
+						>
 							{playing ? "⏸ Παύση" : "▶ Αναπαραγωγή"}
 						</button>
 
@@ -505,8 +523,9 @@ export function SnowMapGreece() {
 					{reading ? (
 						<div className="pmap-summary smap-reading" aria-live="polite">
 							<h3>
-								Σημείο {reading.lat.toFixed(1).replace(".", ",")}°Β {reading.lon.toFixed(1).replace(".", ",")}°Α · υψόμετρο
-								εδάφους {Math.round(reading.z)} m · {clock}
+								Σημείο {reading.lat.toFixed(1).replace(".", ",")}°Β{" "}
+								{reading.lon.toFixed(1).replace(".", ",")}°Α · υψόμετρο εδάφους{" "}
+								{Math.round(reading.z)} m · {clock}
 							</h3>
 
 							<ul className="tool-chances">
@@ -519,7 +538,12 @@ export function SnowMapGreece() {
 											<span>{KIND_LABEL[item.kind]}</span>
 											<span>{Math.round(item.value * 20) * 5}%</span>
 											<span className="bar">
-												<i style={{ width: `${Math.round(item.value * 100)}%`, background: rgb(KIND_COLOR[item.kind]) }} />
+												<i
+													style={{
+														width: `${Math.round(item.value * 100)}%`,
+														background: rgb(KIND_COLOR[item.kind]),
+													}}
+												/>
 											</span>
 										</li>
 									))}
@@ -527,10 +551,14 @@ export function SnowMapGreece() {
 
 							<p className="smap-facts">
 								<span>
-									Πιθανότητα να στρώσει: <strong>{Math.round(reading.chances.settle * 20) * 5}%</strong>
+									Πιθανότητα να στρώσει:{" "}
+									<strong>{Math.round(reading.chances.settle * 20) * 5}%</strong>
 								</span>
 								<span>
-									Θερμοκρασία αέρα εδώ: <strong>{reading.chances.temperature.toFixed(1).replace(".", ",").replace("-", "−")} °C</strong>
+									Θερμοκρασία αέρα εδώ:{" "}
+									<strong>
+										{reading.chances.temperature.toFixed(1).replace(".", ",").replace("-", "−")} °C
+									</strong>
 								</span>
 								<span>
 									Χιόνι πάνω από <strong>{levelText(reading.column.snow)}</strong>
@@ -544,7 +572,9 @@ export function SnowMapGreece() {
 							</p>
 						</div>
 					) : (
-						<p className="tool-muted">Πάτα σε ένα σημείο του χάρτη για να δεις τις πιθανότητες εκεί.</p>
+						<p className="tool-muted">
+							Πάτα σε ένα σημείο του χάρτη για να δεις τις πιθανότητες εκεί.
+						</p>
 					)}
 
 					<div className="pmap-legends">
@@ -559,7 +589,9 @@ export function SnowMapGreece() {
 										</li>
 									))}
 								</ul>
-								<p className="tool-muted">Όσο πιο έντονο το χρώμα, τόσο πιο βέβαιο είναι το είδος.</p>
+								<p className="tool-muted">
+									Όσο πιο έντονο το χρώμα, τόσο πιο βέβαιο είναι το είδος.
+								</p>
 							</div>
 						) : (
 							<div className="pmap-legend">
@@ -603,9 +635,13 @@ export function SnowMapGreece() {
 					</div>
 
 					<p className="pmap-source">
-						Δεδομένα: <a href="https://open-meteo.com/" rel="noopener noreferrer" target="_blank">Open-Meteo.com</a> (μοντέλο
-						ECMWF IFS 0,25°, άδεια CC BY 4.0), υπολογισμός από το εργαλείο «Ύψος χιονόπτωσης», ανανέωση κάθε 6 ώρες. Ανάγλυφο:
-						Terrain Tiles (Mapzen, SRTM και άλλες πηγές). Ακτές και σύνορα: Natural Earth. Τελευταία φόρτωση δεδομένων:{" "}
+						Δεδομένα:{" "}
+						<a href="https://open-meteo.com/" rel="noopener noreferrer" target="_blank">
+							Open-Meteo.com
+						</a>{" "}
+						(μοντέλο ECMWF IFS 0,25°, άδεια CC BY 4.0), υπολογισμός από το εργαλείο «Ύψος
+						χιονόπτωσης», ανανέωση κάθε 6 ώρες. Ανάγλυφο: Terrain Tiles (Mapzen, SRTM και άλλες
+						πηγές). Ακτές και σύνορα: Natural Earth. Τελευταία φόρτωση δεδομένων:{" "}
 						{formatFrame(new Date(data.updated).getTime() / 1000)}.
 					</p>
 				</>

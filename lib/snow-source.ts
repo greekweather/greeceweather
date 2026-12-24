@@ -1,5 +1,5 @@
-import type { SnowMapData } from "@/lib/snow-map";
 import { estimateSnowLevel, type SnowInput } from "@/lib/snow-level";
+import type { SnowMapData } from "@/lib/snow-map";
 
 // Where the numbers of the snow map come from: the same open ECMWF data as the pressure map
 // (Open-Meteo, free for non-commercial use, CC BY 4.0), asked for a grid over Greece with the
@@ -74,9 +74,11 @@ async function fetchBatch(
 
 const athensHour = (unix: number) =>
 	Number(
-		new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Athens", hour: "2-digit", hourCycle: "h23" }).format(
-			new Date(unix * 1000),
-		),
+		new Intl.DateTimeFormat("en-GB", {
+			timeZone: "Europe/Athens",
+			hour: "2-digit",
+			hourCycle: "h23",
+		}).format(new Date(unix * 1000)),
 	);
 
 /**
@@ -88,7 +90,17 @@ export function columnAt(
 	place: Place,
 	hour: number,
 	unix: number,
-): { snow: number; rain: number; acc: number; spread: number; ice: number; warm: number; t0: number; lapse: number; pr: number } | null {
+): {
+	snow: number;
+	rain: number;
+	acc: number;
+	spread: number;
+	ice: number;
+	warm: number;
+	t0: number;
+	lapse: number;
+	pr: number;
+} | null {
 	const h = place.hourly;
 
 	if (!h) return null;
@@ -224,7 +236,8 @@ export async function buildSnowData(
 
 			if (!column) return;
 
-			for (const key of Object.keys(out) as (keyof typeof out)[]) out[key][f][pointIndex] = column[key];
+			for (const key of Object.keys(out) as (keyof typeof out)[])
+				out[key][f][pointIndex] = column[key];
 		});
 	});
 

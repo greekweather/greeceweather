@@ -153,7 +153,8 @@ export function contourLines(field: Field, level: number): Polyline[] {
 
 			if (Number.isNaN(a + b + d + e)) continue;
 
-			const code = (a > level ? 1 : 0) | (b > level ? 2 : 0) | (e > level ? 4 : 0) | (d > level ? 8 : 0);
+			const code =
+				(a > level ? 1 : 0) | (b > level ? 2 : 0) | (e > level ? 4 : 0) | (d > level ? 8 : 0);
 
 			if (code === 0 || code === 15) continue;
 
@@ -166,7 +167,8 @@ export function contourLines(field: Field, level: number): Polyline[] {
 			const north = (): [number, number] => [lat + s, lon + (s * (level - d)) / (e - d)];
 			const west = (): [number, number] => [lat + (s * (level - a)) / (d - a), lon];
 
-			const add = (p: [number, number], q: [number, number]) => segments.push([p[0], p[1], q[0], q[1]]);
+			const add = (p: [number, number], q: [number, number]) =>
+				segments.push([p[0], p[1], q[0], q[1]]);
 
 			switch (code) {
 				case 1:
