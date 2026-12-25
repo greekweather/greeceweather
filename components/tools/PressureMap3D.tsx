@@ -6,7 +6,10 @@ import {
 	formatFrame,
 	type PressureData,
 	pressureColor,
+	RAIN_COLORS,
+	RAIN_LEVELS,
 	rgb,
+	SNOW_COLORS,
 	temperatureColor,
 	topoArcs,
 	UPPER_WIND_STOPS,
@@ -34,11 +37,13 @@ const degrees = (value: number, positive: string, negative: string) =>
 export function PressureMap3D({
 	variable = "msl",
 }: {
-	variable?: "msl" | "t850" | "z500" | "zero";
+	variable?: "msl" | "t850" | "z500" | "zero" | "rain";
 }) {
 	const t850 = variable === "t850";
 	const z500 = variable === "z500";
 	const zero = variable === "zero";
+	const rain = variable === "rain";
+	const [hours, setHours] = useState<3 | 6>(3);
 	const unit = t850 ? "°C" : z500 ? "dam" : zero ? "×100 m" : "hPa";
 	const sceneRef = useRef<PressureScene | null>(null);
 
@@ -156,7 +161,7 @@ export function PressureMap3D({
 			const height = Math.round(
 				Math.min(700, Math.max(380, width < 700 ? width * 1.05 : width * 0.62)),
 			);
-			const ratio = Math.min(2, window.devicePixelRatio || 1);
+			const ratio = Math.min(1.5, window.devicePixelRatio || 1);
 
 			for (const canvas of [base, overlay]) {
 				canvas.width = Math.round(width * ratio);
@@ -230,7 +235,12 @@ export function PressureMap3D({
 				dirty.current = true;
 			}
 
-			if (dirty.current && (!playingRef.current || now - lastBase > 70)) {
+			if (scene.moving !== playingRef.current) {
+				scene.moving = playingRef.current;
+				dirty.current = true;
+			}
+
+			if (dirty.current && (!playingRef.current || now - lastBase > 100)) {
 				scene.drawBase(baseCtx);
 				lastBase = now;
 				dirty.current = false;
@@ -471,13 +481,49 @@ export function PressureMap3D({
 						</fieldset>
 					</div>
 
+					{rain && (
+						<div className="pmap-rain">
+							{([3, 6] as const).map((span) => (
+								<button
+									type="button"
+									key={span}
+									className={hours === span ? "button" : "button secondary"}
+									aria-pressed={hours === span}
+									onClick={() => {
+										setHours(span);
+										scene.hours = span;
+										redraw();
+									}}
+								>
+									Ανά {span} ώρες
+								</button>
+							))}
+							{[
+								["Βροχή", RAIN_COLORS],
+								["Χιόνι (ισοδύναμο νερού)", SNOW_COLORS],
+							].map(([name, colors]) => (
+								<ul key={name as string}>
+									<li>
+										<b>{name as string}</b>
+									</li>
+									{(colors as typeof RAIN_COLORS).map((color, i) => (
+										<li key={RAIN_LEVELS[i]}>
+											<i style={{ background: rgb(color) }} />
+											{RAIN_LEVELS[i]}+ mm
+										</li>
+									))}
+								</ul>
+							))}
+						</div>
+					)}
+
 					<div className="pmap-legends">
 						<div className="pmap-legend">
 							<h3>
 								Ένταση ανέμου στα {t850 ? "850 hPa" : z500 ? "500 hPa" : zero ? "700 hPa" : "10 m"}
 							</h3>
 							<ul>
-								{(variable === "msl" ? WIND_STOPS : UPPER_WIND_STOPS).map(
+								{(variable === "msl" || rain ? WIND_STOPS : UPPER_WIND_STOPS).map(
 									([speed, color], index, stops) => {
 										const next = stops[index + 1]?.[0];
 
@@ -506,64 +552,66 @@ export function PressureMap3D({
 							</p>
 						</div>
 
-						<div className="pmap-legend">
-							<h3>
-								{t850
-									? "Θερμοκρασία στα 850 hPa"
-									: zero
-										? "Ύψος της ισόθερμης 0 °C"
-										: z500
-											? "Ύψος της στάθμης των 500 hPa"
-											: "Πίεση στη στάθμη της θάλασσας"}
-							</h3>
-							<div
-								className="pmap-bar-colors"
-								style={{
-									background: `linear-gradient(90deg, ${(zero
-										? [0, 6, 12, 18, 24, 30, 36, 42, 48]
-										: z500
-											? [500, 516, 532, 552, 564, 576, 592]
-											: t850
-												? [-30, -22, -14, -6, -2, 2, 6, 14, 22, 30]
-												: [910, 940, 975, 1013, 1035, 1055, 1075]
-									)
-										.map((p) =>
-											rgb(
-												zero
-													? temperatureColor((p - 24) * 1.2)
-													: z500
-														? temperatureColor((p - 552) * 0.7)
-														: (t850 ? temperatureColor : pressureColor)(p),
-											),
+						{!rain && (
+							<div className="pmap-legend">
+								<h3>
+									{t850
+										? "Θερμοκρασία στα 850 hPa"
+										: zero
+											? "Ύψος της ισόθερμης 0 °C"
+											: z500
+												? "Ύψος της στάθμης των 500 hPa"
+												: "Πίεση στη στάθμη της θάλασσας"}
+								</h3>
+								<div
+									className="pmap-bar-colors"
+									style={{
+										background: `linear-gradient(90deg, ${(zero
+											? [0, 6, 12, 18, 24, 30, 36, 42, 48]
+											: z500
+												? [500, 516, 532, 552, 564, 576, 592]
+												: t850
+													? [-30, -22, -14, -6, -2, 2, 6, 14, 22, 30]
+													: [910, 940, 975, 1013, 1035, 1055, 1075]
 										)
-										.join(",")})`,
-								}}
-							/>
-							<div className="pmap-bar-scale">
-								<span>{zero ? "0 m" : t850 ? "−30" : z500 ? 500 : 910}</span>
-								<span>{zero ? "2400 m" : t850 ? 0 : z500 ? 552 : 1013}</span>
-								<span>{zero ? "4800 m" : t850 ? "30 °C" : z500 ? "592 dam" : "1075 hPa"}</span>
-							</div>
-							<p className="tool-muted">
-								{zero
-									? "Όσο χαμηλότερα η ισόθερμη 0 °C, τόσο ψυχρότερη η ατμόσφαιρα. Το χιόνι φτάνει συνήθως μερικές εκατοντάδες μέτρα κάτω από αυτήν. Οι γραμμές είναι σε εκατοντάδες μέτρα."
-									: z500
-										? "Τα αυλάκια (κοιλάδες του ανάγλυφου) φέρνουν ψυχρό αέρα προς τα νότια, ενώ οι κορυφογραμμές (ράχες) θερμότερο και σταθερότερο καιρό."
-										: t850
-											? "Οι ψυχρές εισβολές φαίνονται ως μπλε κοιλάδες και οι θερμές ως κόκκινοι λόφοι. Οι αριθμοί στις γραμμές είναι η θερμοκρασία σε °C."
-											: "Οι χαμηλές είναι βαθουλώματα και οι υψηλές λόφοι: όσο χαμηλότερη η πίεση, τόσο βαθύτερο το βαθούλωμα. Οι αριθμοί πάνω στις γραμμές είναι η πίεση σε hPa."}
-							</p>
-							{!zero && (
-								<p className="pmap-marks">
-									<span style={{ color: HIGH_COLOR }}>
-										<b>{"H"}</b> {"υψηλή πίεση"}
-									</span>
-									<span style={{ color: LOW_COLOR }}>
-										<b>{"L"}</b> {"χαμηλή πίεση"}
-									</span>
+											.map((p) =>
+												rgb(
+													zero
+														? temperatureColor((p - 24) * 1.2)
+														: z500
+															? temperatureColor((p - 552) * 0.7)
+															: (t850 ? temperatureColor : pressureColor)(p),
+												),
+											)
+											.join(",")})`,
+									}}
+								/>
+								<div className="pmap-bar-scale">
+									<span>{zero ? "0 m" : t850 ? "−30" : z500 ? 500 : 910}</span>
+									<span>{zero ? "2400 m" : t850 ? 0 : z500 ? 552 : 1013}</span>
+									<span>{zero ? "4800 m" : t850 ? "30 °C" : z500 ? "592 dam" : "1075 hPa"}</span>
+								</div>
+								<p className="tool-muted">
+									{zero
+										? "Όσο χαμηλότερα η ισόθερμη 0 °C, τόσο ψυχρότερη η ατμόσφαιρα. Το χιόνι φτάνει συνήθως μερικές εκατοντάδες μέτρα κάτω από αυτήν. Οι γραμμές είναι σε εκατοντάδες μέτρα."
+										: z500
+											? "Τα αυλάκια (κοιλάδες του ανάγλυφου) φέρνουν ψυχρό αέρα προς τα νότια, ενώ οι κορυφογραμμές (ράχες) θερμότερο και σταθερότερο καιρό."
+											: t850
+												? "Οι ψυχρές εισβολές φαίνονται ως μπλε κοιλάδες και οι θερμές ως κόκκινοι λόφοι. Οι αριθμοί στις γραμμές είναι η θερμοκρασία σε °C."
+												: "Οι χαμηλές είναι βαθουλώματα και οι υψηλές λόφοι: όσο χαμηλότερη η πίεση, τόσο βαθύτερο το βαθούλωμα. Οι αριθμοί πάνω στις γραμμές είναι η πίεση σε hPa."}
 								</p>
-							)}
-						</div>
+								{!zero && (
+									<p className="pmap-marks">
+										<span style={{ color: HIGH_COLOR }}>
+											<b>{"H"}</b> {"υψηλή πίεση"}
+										</span>
+										<span style={{ color: LOW_COLOR }}>
+											<b>{"L"}</b> {"χαμηλή πίεση"}
+										</span>
+									</p>
+								)}
+							</div>
+						)}
 					</div>
 
 					{(lows.length > 0 || highs.length > 0) && (

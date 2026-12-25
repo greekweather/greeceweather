@@ -33,7 +33,7 @@ async function fetchBatch(
 	batch: { lat: number; lon: number }[],
 	fetcher: typeof fetch,
 	model: string | null,
-	kind: "msl" | "t850" | "z500" | "zero",
+	kind: "msl" | "t850" | "z500" | "zero" | "rain",
 ): Promise<Place[]> {
 	const params = new URLSearchParams({
 		latitude: batch.map((point) => point.lat).join(","),
@@ -53,6 +53,11 @@ async function fetchBatch(
 	});
 
 	if (model) params.set("models", model);
+	// the first frames need the hours before them
+	if (kind === "rain") {
+		params.set("hourly", "pressure_msl,wind_speed_10m,wind_direction_10m,precipitation,snowfall");
+		params.set("past_days", "1");
+	}
 
 	const response = await fetcher(`https://api.open-meteo.com/v1/forecast?${params}`, {
 		next: { revalidate: 10_800 },
@@ -70,7 +75,7 @@ export async function buildPressureData(
 	fetcher: typeof fetch = fetch,
 	now = Date.now(),
 	pauseMs = 400,
-	kind: "msl" | "t850" | "z500" | "zero" = "msl",
+	kind: "msl" | "t850" | "z500" | "zero" | "rain" = "msl",
 ): Promise<PressureData> {
 	const points = gridPoints();
 	const places: Place[] = [];
@@ -128,6 +133,8 @@ export async function buildPressureData(
 	// on the temperature map, the sea level pressure is kept too, for the highs and lows
 	const p850 = kind === "t850" || kind === "z500" ? frame() : undefined;
 	const v = frame();
+	const sums =
+		kind === "rain" ? { r3: frame(), s3: frame(), r6: frame(), s6: frame() } : undefined;
 
 	places.forEach((place, pointIndex) => {
 		const hourly = place.hourly;
@@ -167,7 +174,24 @@ export async function buildPressureData(
 
 		const sea = pick(hourly, "pressure_msl");
 
+		const wet = pick(hourly, "precipitation");
+		const white = pick(hourly, "snowfall");
+
 		indexes.forEach((hour, f) => {
+			if (sums && wet) {
+				for (const span of [3, 6] as const) {
+					let rain = 0;
+					let snow = 0;
+					for (let h = Math.max(0, hour - span + 1); h <= hour; h += 1) {
+						rain += Number(wet[h] ?? 0);
+						// 7 cm of snow hold about 10 mm of water
+						snow += Number(white?.[h] ?? 0) / 0.7;
+					}
+					sums[`r${span}`][f][pointIndex] = Math.round(rain * 10);
+					sums[`s${span}`][f][pointIndex] = Math.round(snow * 10);
+				}
+			}
+
 			const level = sea?.[hour];
 			if (p850 && typeof level === "number") p850[f][pointIndex] = Math.round(level * 10);
 
@@ -201,6 +225,7 @@ export async function buildPressureData(
 		times: indexes.map((hour) => times[hour]),
 		msl,
 		p: p850,
+		...sums,
 		u,
 		v,
 	};

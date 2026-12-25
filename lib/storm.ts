@@ -203,7 +203,7 @@ export function estimateStorm(input: Partial<Record<Key, number>>) {
 	);
 	issue(
 		has(cape, (c) => c > 6000),
-		"CAPE πάνω από 6000 J/kg είναι ακραίο, σχεδόν άγνωστο στην Ελλάδα.",
+		"CAPE πάνω από 6000 J/kg είναι ακραίο, σπάνιο ακόμη και στα πιο εκρηκτικά περιβάλλοντα.",
 	);
 	issue(
 		has(lapse, (l) => l < 4) && has(cape, (c) => c > 3000),
@@ -307,9 +307,19 @@ export function estimateStorm(input: Partial<Record<Key, number>>) {
 				clamp((200 + (cin ?? 0)) / 150);
 	const tornado = storm * Math.min(0.95, 0.35 * stp);
 
+	// the largest stone the updraft can hold up: its fall speed equals the updraft
+	// (ice 900 kg/m3, air 0.7 kg/m3, drag 0.6), then some of it melts on the way down
+	const hailCm =
+		(((0.5 * updraft) ** 2 * 3 * 0.6 * 0.7) / (4 * 9.81 * 900)) * 100 * Math.min(1, melt);
+	const hailSize =
+		storm < 0.2 || snowy || hailCm < 0.5
+			? "δεν αναμένεται"
+			: `έως περίπου ${hailCm < 2 ? hailCm.toFixed(1).replace(".", ",") : Math.min(20, Math.round(hailCm))} cm`;
+
 	const physics: [string, string][] = [
 		["Μέγιστο θεωρητικό ανοδικό", `${Math.round(updraft)} m/s`],
 		["Εκτιμώμενη ριπή καθοδικού", `${Math.round((gust * 3.6) / 5) * 5} km/h`],
+		["Εκτιμώμενο μέγεθος χαλαζιού", hailSize],
 		["Bulk Richardson (BRN)", brn === undefined ? "—" : String(Math.round(brn))],
 		["Δείκτης ανεμοστρόβιλου (STP)", srh === undefined ? "χρειάζεται SRH" : stp.toFixed(1)],
 	];

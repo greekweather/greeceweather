@@ -833,12 +833,9 @@ export function estimateSnowLevel(input: SnowInput, measuring = false): SnowResu
 		finite(input.t850) &&
 		input.t850 <= -5
 	)
-		issue(
-			"warning",
-			"Πολύ δύσκολο: τέτοια θερμοκρασία στα 850 hPa το καλοκαίρι δεν συνηθίζεται στην Ελλάδα.",
-		);
+		issue("warning", "Πολύ δύσκολο: τέτοια θερμοκρασία στα 850 hPa το καλοκαίρι δεν συνηθίζεται.");
 	if (finite(input.t500) && input.t500 < -45)
-		issue("warning", "Πολύ δύσκολο: κάτω από −45 °C στα 500 hPa είναι ακραίο για την Ελλάδα.");
+		issue("warning", "Πολύ δύσκολο: κάτω από −45 °C στα 500 hPa είναι ακραία τιμή.");
 
 	if (finite(input.t850) && finite(input.t500)) {
 		const dz = (z500 - z850) / 1000;

@@ -12,6 +12,13 @@ export const metadata: Metadata = {
 
 const TOOLS = [
 	{
+		href: "/tools/precipitation",
+		title: "Βροχή και χιόνι (3D)",
+		text: "Πού και πόσο θα βρέξει ή θα χιονίσει ανά 3 ή 6 ώρες, με ισοβαρείς, H και L και ανέμους.",
+		uses: ["Υετός 3 ή 6 ωρών", "Ισοβαρείς", "Άνεμοι"],
+		icon: <MapIcon size={34} />,
+	},
+	{
 		href: "/tools/freezing-level",
 		title: "Ισόθερμη 0 °C (3D)",
 		text: "Σε τι ύψος βρίσκεται το παγωτικό επίπεδο στην Ευρώπη, με πρόγνωση 48 ωρών.",
@@ -89,7 +96,11 @@ const GROUPS = [
 		tools: ["snow-level", "snow-map", "freezing-level", "temperature-850"],
 	},
 	{ id: "storm", title: "Καταιγίδες", tools: ["storm"] },
-	{ id: "synoptic", title: "Συστήματα και κυκλοφορία", tools: ["pressure-map", "height-500"] },
+	{
+		id: "synoptic",
+		title: "Συστήματα και κυκλοφορία",
+		tools: ["precipitation", "pressure-map", "height-500"],
+	},
 ];
 
 export default function ToolsPage() {

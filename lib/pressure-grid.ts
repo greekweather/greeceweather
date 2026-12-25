@@ -14,6 +14,11 @@ export type PressureData = {
 	/** unix seconds of every frame */
 	times: number[];
 	msl: number[][];
+	/** precipitation (r) and its snow part (s) of the last 3 and 6 hours, mm * 10 */
+	r3?: number[][];
+	s3?: number[][];
+	r6?: number[][];
+	s6?: number[][];
 	/** sea level pressure, only when `msl` holds the temperature at 850 hPa */
 	p?: number[][];
 	u: number[][];
@@ -448,6 +453,35 @@ const TEMPERATURE_STOPS: [number, [number, number, number]][] = [
 // flat bands of 4 degrees are far easier to read than a smooth blend
 export const temperatureColor = (celsius: number) =>
 	ramp(TEMPERATURE_STOPS, Math.floor(celsius / 4) * 4 + 2);
+
+export const RAIN_LEVELS = [0.2, 1, 3, 7, 15, 30, 50, 80];
+export const RAIN_COLORS: [number, number, number][] = [
+	[170, 215, 245],
+	[90, 170, 235],
+	[35, 110, 210],
+	[40, 165, 80],
+	[245, 210, 40],
+	[240, 130, 30],
+	[215, 40, 40],
+	[150, 20, 140],
+];
+export const SNOW_COLORS: [number, number, number][] = [
+	[255, 214, 240],
+	[250, 170, 225],
+	[235, 120, 205],
+	[210, 75, 185],
+	[175, 45, 170],
+	[135, 30, 160],
+	[100, 20, 135],
+	[65, 10, 105],
+];
+export const DRY_COLOR: [number, number, number] = [226, 229, 224];
+export function rainColor(mm: number, snow: number): [number, number, number] {
+	let band = -1;
+	while (band + 1 < RAIN_LEVELS.length && mm >= RAIN_LEVELS[band + 1]) band += 1;
+	if (band < 0) return DRY_COLOR;
+	return (snow > mm / 2 ? SNOW_COLORS : RAIN_COLORS)[band];
+}
 
 /** The wind scale of the map, and of its legend: speed in m/s, colour. */
 export const WIND_STOPS: [number, [number, number, number]][] = [

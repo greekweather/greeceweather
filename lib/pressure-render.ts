@@ -8,6 +8,7 @@ import {
 	type PressureData,
 	pressureColor,
 	project,
+	rainColor,
 	rgb,
 	sample,
 	surfaceHeight,
@@ -79,7 +80,15 @@ export class PressureScene {
 	layers: Layers = { wind: true, borders: true, isobars: true, centers: true };
 	interval: 2 | 4 = 4;
 	/** what the surface shows: sea level pressure, or the temperature at 850 hPa */
-	variable: "msl" | "t850" | "z500" | "zero" = "msl";
+	variable: "msl" | "t850" | "z500" | "zero" | "rain" = "msl";
+
+	/** hours of the precipitation sum */
+	hours: 3 | 6 = 3;
+	/** true while the animation runs: a lighter grid keeps it smooth */
+	moving = false;
+	private rain: Field | null = null;
+	private snow: Field | null = null;
+	private rainFrames: Record<"r3" | "s3" | "r6" | "s6", Field[]> | null = null;
 
 	private heightOf(value: number) {
 		// one degree stands as high as 0.9 hPa
@@ -121,6 +130,15 @@ export class PressureScene {
 	}
 
 	setData(data: PressureData) {
+		this.rainFrames =
+			data.r3 && data.s3 && data.r6 && data.s6
+				? {
+						r3: data.r3.map((values: number[]) => toField(data, values)),
+						s3: data.s3.map((values: number[]) => toField(data, values)),
+						r6: data.r6.map((values: number[]) => toField(data, values)),
+						s6: data.s6.map((values: number[]) => toField(data, values)),
+					}
+				: null;
 		this.frames = {
 			msl: data.msl.map((values: number[]) => toField(data, values)),
 			p: data.p?.map((values: number[]) => toField(data, values)),
@@ -166,7 +184,7 @@ export class PressureScene {
 
 		const n = frames.msl.length;
 		const t = Math.min(n - 1, Math.max(0, this.t));
-		const key = `${t.toFixed(3)}|${this.interval}|${this.factor}|${this.layers.isobars}`;
+		const key = `${t.toFixed(3)}|${this.interval}|${this.moving ? 2 : this.factor}|${this.hours}|${this.layers.isobars}`;
 
 		if (key === this.preparedKey) return;
 
@@ -179,13 +197,18 @@ export class PressureScene {
 
 		this.u = f === 0 ? frames.u[i0] : blend(frames.u[i0], frames.u[i1], f);
 		this.v = f === 0 ? frames.v[i0] : blend(frames.v[i0], frames.v[i1], f);
-		this.fine = upsample(msl, this.factor);
+		const detail = this.moving ? 2 : this.factor;
+		this.fine = upsample(msl, detail);
+		const at = (list: Field[]) =>
+			upsample(f === 0 ? list[i0] : blend(list[i0], list[i1], f), detail);
+		this.rain = this.rainFrames ? at(this.rainFrames[`r${this.hours}`]) : null;
+		this.snow = this.rainFrames ? at(this.rainFrames[`s${this.hours}`]) : null;
 		this.lines = this.layers.isobars ? isobars(this.fine, this.interval) : [];
 		// highs and lows are always of pressure, also on the temperature map
 		const sea = frames.p
-			? upsample(f === 0 ? frames.p[i0] : blend(frames.p[i0], frames.p[i1], f), this.factor)
+			? upsample(f === 0 ? frames.p[i0] : blend(frames.p[i0], frames.p[i1], f), detail)
 			: null;
-		const pressure = this.variable === "msl" ? this.fine : sea;
+		const pressure = this.variable === "msl" || this.variable === "rain" ? this.fine : sea;
 		this.centers = pressure && this.variable !== "zero" ? findCenters(pressure) : [];
 	}
 
@@ -271,14 +294,19 @@ export class PressureScene {
 			const factor = 0.58 + 0.55 * lit;
 			const pressure =
 				(fine.data[i] + fine.data[i + 1] + fine.data[i + cols] + fine.data[i + cols + 1]) / 4;
+			const wet =
+				this.variable === "rain" && this.rain && this.snow
+					? rainColor(this.rain.data[i], this.snow.data[i])
+					: null;
 			const base =
-				this.variable === "t850"
+				wet ??
+				(this.variable === "t850"
 					? temperatureColor(pressure)
 					: this.variable === "zero"
 						? temperatureColor((pressure - 24) * 1.2)
 						: this.variable === "z500"
 							? temperatureColor((pressure - 552) * 0.7)
-							: pressureColor(pressure);
+							: pressureColor(pressure));
 			const shade: [number, number, number] = Number.isNaN(pressure) ? [150, 155, 160] : base;
 			const color = rgb(
 				[
@@ -436,10 +464,10 @@ export class PressureScene {
 			}
 		}
 
-		ctx.font = '600 11px system-ui, -apple-system, "Segoe UI", sans-serif';
+		ctx.font = '700 12px system-ui, -apple-system, "Segoe UI", sans-serif';
 		ctx.textAlign = "center";
 		ctx.textBaseline = "middle";
-		ctx.lineWidth = 3;
+		ctx.lineWidth = 4;
 		ctx.lineJoin = "round";
 
 		for (const label of labels) {
@@ -523,7 +551,7 @@ export class PressureScene {
 		if (!u || !v) return;
 
 		const wanted = Math.round(
-			Math.min(900, Math.max(260, (this.view.width * this.view.heightPx) / 1500)),
+			Math.min(480, Math.max(160, (this.view.width * this.view.heightPx) / 2600)),
 		);
 
 		while (this.particles.length < wanted) {
@@ -580,7 +608,7 @@ export class PressureScene {
 			const norm = Math.hypot(dx, dy) || 1;
 			const ux = dx / norm;
 			const uy = dy / norm;
-			const upper = this.variable !== "msl";
+			const upper = this.variable !== "msl" && this.variable !== "rain";
 			const length = Math.min(30, 9 + speed * (upper ? 0.35 : 0.8)) * lengthScale;
 			const alpha =
 				Math.min(1, Math.min(particle.age, particle.life - particle.age) / 0.35) * 0.95;
