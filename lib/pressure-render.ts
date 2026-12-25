@@ -173,7 +173,7 @@ export class PressureScene {
 
 	resize(width: number, height: number) {
 		this.view = { ...this.view, width, heightPx: height };
-		this.factor = width < 700 ? 2 : 3;
+		this.factor = width < 700 ? 3 : 4;
 		this.preparedKey = "";
 	}
 

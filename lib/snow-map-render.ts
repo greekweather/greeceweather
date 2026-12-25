@@ -245,7 +245,7 @@ export class SnowScene {
 	resize(width: number, height: number) {
 		this.view = { ...this.view, width, heightPx: height };
 
-		const stride = width < 700 ? 2 : 1;
+		const stride = 1;
 
 		if (stride !== this.stride) {
 			this.stride = stride;

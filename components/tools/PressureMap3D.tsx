@@ -167,7 +167,12 @@ export function PressureMap3D({
 			const height = Math.round(
 				Math.min(700, Math.max(380, width < 700 ? width * 1.05 : width * 0.62)),
 			);
-			const ratio = Math.min(1.5, window.devicePixelRatio || 1);
+			// the screen's own resolution (phones use 3x), limited only for very large canvases
+			const ratio = Math.min(
+				3,
+				window.devicePixelRatio || 1,
+				Math.sqrt(6_000_000 / (width * height)),
+			);
 
 			for (const canvas of [base, overlay]) {
 				canvas.width = Math.round(width * ratio);
@@ -244,6 +249,19 @@ export function PressureMap3D({
 			if (scene.moving !== playingRef.current) {
 				scene.moving = playingRef.current;
 				dirty.current = true;
+
+				const width = Number.parseFloat(base.style.width);
+				const height = Number.parseFloat(base.style.height);
+				const full = Math.min(
+					3,
+					window.devicePixelRatio || 1,
+					Math.sqrt(6_000_000 / (width * height)),
+				);
+				const ratio = scene.moving ? Math.min(2, full) : full;
+
+				base.width = Math.round(width * ratio);
+				base.height = Math.round(height * ratio);
+				baseCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
 			}
 
 			if (dirty.current && (!playingRef.current || now - lastBase > 100)) {

@@ -206,7 +206,12 @@ export function SnowMapGreece() {
 			const height = Math.round(
 				Math.min(720, Math.max(400, width < 700 ? width * 1.1 : width * 0.66)),
 			);
-			const ratio = Math.min(2, window.devicePixelRatio || 1);
+			// the screen's own resolution (phones use 3x), limited only for very large canvases
+			const ratio = Math.min(
+				3,
+				window.devicePixelRatio || 1,
+				Math.sqrt(6_000_000 / (width * height)),
+			);
 
 			for (const canvas of [base, overlay]) {
 				canvas.width = Math.round(width * ratio);
