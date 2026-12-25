@@ -33,7 +33,7 @@ async function fetchBatch(
 	batch: { lat: number; lon: number }[],
 	fetcher: typeof fetch,
 	model: string | null,
-	kind: "msl" | "t850" | "z500" | "zero" | "rain",
+	kind: "msl" | "t850" | "z500" | "zero" | "rain" | "dust",
 ): Promise<Place[]> {
 	const params = new URLSearchParams({
 		latitude: batch.map((point) => point.lat).join(","),
@@ -59,6 +59,10 @@ async function fetchBatch(
 		params.set("past_days", "1");
 	}
 
+	// dust is carried above the ground, so the arrows show the wind at 850 hPa
+	if (kind === "dust")
+		params.set("hourly", "pressure_msl,wind_speed_850hPa,wind_direction_850hPa");
+
 	const response = await fetcher(`https://api.open-meteo.com/v1/forecast?${params}`, {
 		next: { revalidate: 10_800 },
 	} as RequestInit);
@@ -75,7 +79,7 @@ export async function buildPressureData(
 	fetcher: typeof fetch = fetch,
 	now = Date.now(),
 	pauseMs = 400,
-	kind: "msl" | "t850" | "z500" | "zero" | "rain" = "msl",
+	kind: "msl" | "t850" | "z500" | "zero" | "rain" | "dust" = "msl",
 ): Promise<PressureData> {
 	const points = gridPoints();
 	const places: Place[] = [];
@@ -157,7 +161,7 @@ export async function buildPressureData(
 				? "wind_speed_700hPa"
 				: kind === "z500"
 					? "wind_speed_500hPa"
-					: kind === "t850"
+					: kind === "t850" || kind === "dust"
 						? "wind_speed_850hPa"
 						: "wind_speed_10m",
 		);
@@ -167,7 +171,7 @@ export async function buildPressureData(
 				? "wind_direction_700hPa"
 				: kind === "z500"
 					? "wind_direction_500hPa"
-					: kind === "t850"
+					: kind === "t850" || kind === "dust"
 						? "wind_direction_850hPa"
 						: "wind_direction_10m",
 		);
@@ -214,6 +218,16 @@ export async function buildPressureData(
 		});
 	});
 
+	const air =
+		kind === "dust"
+			? await fetchAir(
+					points,
+					indexes.map((hour) => Number(times[hour])),
+					fetcher,
+					pauseMs,
+				)
+			: undefined;
+
 	return {
 		updated: new Date(now).toISOString(),
 		model: model ?? "best_match",
@@ -226,7 +240,61 @@ export async function buildPressureData(
 		msl,
 		p: p850,
 		...sums,
+		...air,
 		u,
 		v,
 	};
+}
+
+// CAMS forecast of dust and particles (Open-Meteo air quality), as ug/m3 * 10
+async function fetchAir(
+	points: { lat: number; lon: number }[],
+	times: number[],
+	fetcher: typeof fetch,
+	pauseMs: number,
+) {
+	const names = { dust: "dust", pm10: "pm10", pm25: "pm2_5" } as const;
+	const frames = () => times.map(() => new Array<number>(points.length).fill(-32768));
+	const air = { dust: frames(), pm10: frames(), pm25: frames() };
+
+	for (let start = 0; start < points.length; start += BATCH) {
+		const batch = points.slice(start, start + BATCH);
+		const params = new URLSearchParams({
+			latitude: batch.map((point) => point.lat).join(","),
+			longitude: batch.map((point) => point.lon).join(","),
+			hourly: Object.values(names).join(","),
+			timeformat: "unixtime",
+			timezone: "GMT",
+			forecast_days: "5",
+		});
+		const response = await fetcher(
+			`https://air-quality-api.open-meteo.com/v1/air-quality?${params}`,
+			{
+				next: { revalidate: 10_800 },
+			} as RequestInit,
+		);
+
+		if (!response.ok) throw new Error(`Open-Meteo air quality answered ${response.status}`);
+
+		const body = await response.json();
+		const places = (Array.isArray(body) ? body : [body]) as {
+			hourly: Record<string, (number | null)[]>;
+		}[];
+
+		places.forEach((place, offset) => {
+			const index = new Map(place.hourly.time.map((time, i) => [Number(time), i]));
+
+			times.forEach((time, f) => {
+				for (const key of ["dust", "pm10", "pm25"] as const) {
+					const value = place.hourly[names[key]]?.[index.get(time) ?? -1];
+					if (typeof value === "number")
+						air[key][f][start + offset] = Math.round(Math.min(value, 3000) * 10);
+				}
+			});
+		});
+
+		if (pauseMs > 0) await new Promise((resolve) => setTimeout(resolve, pauseMs));
+	}
+
+	return air;
 }

@@ -15,6 +15,10 @@ export type PressureData = {
 	times: number[];
 	msl: number[][];
 	/** precipitation (r) and its snowfall (s) of the last 3 and 6 hours: mm * 10 and cm * 10 */
+	/** dust and particles, ug/m3 * 10 */
+	dust?: number[][];
+	pm10?: number[][];
+	pm25?: number[][];
 	r3?: number[][];
 	s3?: number[][];
 	r6?: number[][];
@@ -486,6 +490,29 @@ export function rainColor(mm: number, snowCm: number): [number, number, number] 
 	while (band + 1 < levels.length && value >= levels[band + 1]) band += 1;
 	if (band < 0) return DRY_COLOR;
 	return (snowy ? SNOW_COLORS : RAIN_COLORS)[band];
+}
+
+export type Particles = "dust" | "pm10" | "pm25";
+// lower bound of each band in ug/m3: fine particles are harmful at far smaller amounts
+export const AIR_LEVELS: Record<Particles, number[]> = {
+	dust: [10, 25, 50, 100, 200, 400, 800],
+	pm10: [20, 40, 50, 100, 150, 300, 600],
+	pm25: [10, 20, 25, 50, 75, 150, 300],
+};
+export const AIR_COLORS: [number, number, number][] = [
+	[250, 235, 160],
+	[245, 200, 80],
+	[235, 145, 40],
+	[210, 85, 30],
+	[165, 40, 35],
+	[110, 20, 70],
+	[50, 10, 50],
+];
+export function airColor(value: number, kind: Particles): [number, number, number] {
+	if (value < 0) return [150, 155, 160]; // no data
+	let band = -1;
+	while (band + 1 < AIR_COLORS.length && value >= AIR_LEVELS[kind][band + 1]) band += 1;
+	return band < 0 ? DRY_COLOR : AIR_COLORS[band];
 }
 
 /** The wind scale of the map, and of its legend: speed in m/s, colour. */

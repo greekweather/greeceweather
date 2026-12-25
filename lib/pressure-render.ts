@@ -1,9 +1,11 @@
 import {
+	airColor,
 	blend,
 	type Center,
 	type Field,
 	findCenters,
 	isobars,
+	type Particles,
 	type Polyline,
 	type PressureData,
 	pressureColor,
@@ -80,12 +82,15 @@ export class PressureScene {
 	layers: Layers = { wind: true, borders: true, isobars: true, centers: true };
 	interval: 2 | 4 = 4;
 	/** what the surface shows: sea level pressure, or the temperature at 850 hPa */
-	variable: "msl" | "t850" | "z500" | "zero" | "rain" = "msl";
+	variable: "msl" | "t850" | "z500" | "zero" | "rain" | "dust" = "msl";
 
 	/** hours of the precipitation sum */
 	hours: 3 | 6 = 3;
 	/** true while the animation runs: a lighter grid keeps it smooth */
 	moving = false;
+	pollutant: Particles = "dust";
+	private air: Field | null = null;
+	private airFrames: Record<Particles, Field[]> | null = null;
 	private rain: Field | null = null;
 	private snow: Field | null = null;
 	private rainFrames: Record<"r3" | "s3" | "r6" | "s6", Field[]> | null = null;
@@ -130,6 +135,14 @@ export class PressureScene {
 	}
 
 	setData(data: PressureData) {
+		this.airFrames =
+			data.dust && data.pm10 && data.pm25
+				? {
+						dust: data.dust.map((values: number[]) => toField(data, values)),
+						pm10: data.pm10.map((values: number[]) => toField(data, values)),
+						pm25: data.pm25.map((values: number[]) => toField(data, values)),
+					}
+				: null;
 		this.rainFrames =
 			data.r3 && data.s3 && data.r6 && data.s6
 				? {
@@ -184,7 +197,7 @@ export class PressureScene {
 
 		const n = frames.msl.length;
 		const t = Math.min(n - 1, Math.max(0, this.t));
-		const key = `${t.toFixed(3)}|${this.interval}|${this.moving ? 2 : this.factor}|${this.hours}|${this.layers.isobars}`;
+		const key = `${t.toFixed(3)}|${this.interval}|${this.moving ? 2 : this.factor}|${this.hours}|${this.pollutant}|${this.layers.isobars}`;
 
 		if (key === this.preparedKey) return;
 
@@ -202,13 +215,17 @@ export class PressureScene {
 		const at = (list: Field[]) =>
 			upsample(f === 0 ? list[i0] : blend(list[i0], list[i1], f), detail);
 		this.rain = this.rainFrames ? at(this.rainFrames[`r${this.hours}`]) : null;
+		this.air = this.airFrames ? at(this.airFrames[this.pollutant]) : null;
 		this.snow = this.rainFrames ? at(this.rainFrames[`s${this.hours}`]) : null;
 		this.lines = this.layers.isobars ? isobars(this.fine, this.interval) : [];
 		// highs and lows are always of pressure, also on the temperature map
 		const sea = frames.p
 			? upsample(f === 0 ? frames.p[i0] : blend(frames.p[i0], frames.p[i1], f), detail)
 			: null;
-		const pressure = this.variable === "msl" || this.variable === "rain" ? this.fine : sea;
+		const pressure =
+			this.variable === "msl" || this.variable === "rain" || this.variable === "dust"
+				? this.fine
+				: sea;
 		this.centers = pressure && this.variable !== "zero" ? findCenters(pressure) : [];
 	}
 
@@ -298,7 +315,10 @@ export class PressureScene {
 				this.variable === "rain" && this.rain && this.snow
 					? rainColor(this.rain.data[i], this.snow.data[i])
 					: null;
+			const hazy =
+				this.variable === "dust" && this.air ? airColor(this.air.data[i], this.pollutant) : null;
 			const base =
+				hazy ??
 				wet ??
 				(this.variable === "t850"
 					? temperatureColor(pressure)

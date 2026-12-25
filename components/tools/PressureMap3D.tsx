@@ -2,8 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+	AIR_COLORS,
+	AIR_LEVELS,
 	type Center,
 	formatFrame,
+	type Particles,
 	type PressureData,
 	pressureColor,
 	RAIN_COLORS,
@@ -38,12 +41,14 @@ const degrees = (value: number, positive: string, negative: string) =>
 export function PressureMap3D({
 	variable = "msl",
 }: {
-	variable?: "msl" | "t850" | "z500" | "zero" | "rain";
+	variable?: "msl" | "t850" | "z500" | "zero" | "rain" | "dust";
 }) {
 	const t850 = variable === "t850";
 	const z500 = variable === "z500";
 	const zero = variable === "zero";
 	const rain = variable === "rain";
+	const dust = variable === "dust";
+	const [particles, setParticles] = useState<Particles>("dust");
 	const [hours, setHours] = useState<3 | 6>(3);
 	const unit = t850 ? "°C" : z500 ? "dam" : zero ? "×100 m" : "hPa";
 	const sceneRef = useRef<PressureScene | null>(null);
@@ -482,6 +487,32 @@ export function PressureMap3D({
 						</fieldset>
 					</div>
 
+					{dust && (
+						<div className="pmap-rain">
+							{(
+								[
+									["dust", "Σκόνη"],
+									["pm10", "PM10"],
+									["pm25", "PM2.5"],
+								] as const
+							).map(([key, label]) => (
+								<button
+									type="button"
+									key={key}
+									className={particles === key ? "button" : "button secondary"}
+									aria-pressed={particles === key}
+									onClick={() => {
+										setParticles(key);
+										scene.pollutant = key;
+										redraw();
+									}}
+								>
+									{label}
+								</button>
+							))}
+						</div>
+					)}
+
 					{rain && (
 						<div className="pmap-rain">
 							{([3, 6] as const).map((span) => (
@@ -503,6 +534,26 @@ export function PressureMap3D({
 					)}
 
 					<div className="pmap-legends">
+						{dust && (
+							<div className="pmap-legend">
+								<h3>
+									{particles === "dust" ? "Σκόνη" : particles === "pm10" ? "PM10" : "PM2.5"}{" "}
+									(µg/m³)
+								</h3>
+								<ul>
+									{AIR_LEVELS[particles].map((level, i) => (
+										<li key={level}>
+											<i style={{ background: rgb(AIR_COLORS[i]) }} />
+											<span>
+												{i === AIR_COLORS.length - 1
+													? `${level}+`
+													: `${level}–${AIR_LEVELS[particles][i + 1]}`}
+											</span>
+										</li>
+									))}
+								</ul>
+							</div>
+						)}
 						{rain &&
 							(
 								[
@@ -529,7 +580,16 @@ export function PressureMap3D({
 							))}
 						<div className="pmap-legend">
 							<h3>
-								Ένταση ανέμου στα {t850 ? "850 hPa" : z500 ? "500 hPa" : zero ? "700 hPa" : "10 m"}
+								Ένταση ανέμου στα{" "}
+								{t850
+									? "850 hPa"
+									: z500
+										? "500 hPa"
+										: zero
+											? "700 hPa"
+											: dust
+												? "850 hPa"
+												: "10 m"}
 							</h3>
 							<ul>
 								{(variable === "msl" || rain ? WIND_STOPS : UPPER_WIND_STOPS).map(
@@ -561,7 +621,7 @@ export function PressureMap3D({
 							</p>
 						</div>
 
-						{!rain && (
+						{!rain && !dust && (
 							<div className="pmap-legend">
 								<h3>
 									{t850

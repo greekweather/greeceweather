@@ -19,15 +19,18 @@ type Slot = {
 	kept: { at: number; data: PressureData } | null;
 	loading: Promise<PressureData> | null;
 };
-const slots: Record<"msl" | "t850" | "z500" | "zero" | "rain", Slot> = {
+const slots: Record<"msl" | "t850" | "z500" | "zero" | "rain" | "dust", Slot> = {
 	msl: { kept: null, loading: null },
 	t850: { kept: null, loading: null },
 	z500: { kept: null, loading: null },
 	zero: { kept: null, loading: null },
 	rain: { kept: null, loading: null },
+	dust: { kept: null, loading: null },
 };
 
-async function load(name: "msl" | "t850" | "z500" | "zero" | "rain"): Promise<PressureData> {
+async function load(
+	name: "msl" | "t850" | "z500" | "zero" | "rain" | "dust",
+): Promise<PressureData> {
 	const slot = slots[name];
 	slot.loading ??= buildPressureData(fetch, Date.now(), 400, name).finally(() => {
 		slot.loading = null;
@@ -49,7 +52,13 @@ export async function GET(request: Request) {
 
 	const asked = new URL(request.url).searchParams.get("var");
 	const name =
-		asked === "t850" || asked === "z500" || asked === "zero" || asked === "rain" ? asked : "msl";
+		asked === "t850" ||
+		asked === "z500" ||
+		asked === "zero" ||
+		asked === "rain" ||
+		asked === "dust"
+			? asked
+			: "msl";
 	const { kept } = slots[name];
 
 	try {

@@ -12,6 +12,13 @@ export const metadata: Metadata = {
 
 const TOOLS = [
 	{
+		href: "/tools/dust",
+		title: "Σκόνη και ποιότητα αέρα (3D)",
+		text: "Πού φτάνει η αφρικανική σκόνη και πόσα σωματίδια έχει ο αέρας στην Ευρώπη, με πρόγνωση από το CAMS.",
+		uses: ["Σκόνη", "PM10", "PM2.5"],
+		icon: <MapIcon size={34} />,
+	},
+	{
 		href: "/tools/precipitation",
 		title: "Βροχή και χιόνι (3D)",
 		text: "Πού και πόσο θα βρέξει ή θα χιονίσει ανά 3 ή 6 ώρες, με ισοβαρείς, H και L και ανέμους.",
@@ -101,6 +108,7 @@ const GROUPS = [
 		title: "Συστήματα και κυκλοφορία",
 		tools: ["precipitation", "pressure-map", "height-500"],
 	},
+	{ id: "air", title: "Ποιότητα αέρα", tools: ["dust"] },
 ];
 
 export default function ToolsPage() {
