@@ -32,7 +32,7 @@ export async function requireAdminMember() {
 	const { data: userData, error: userError } = await supabase.auth.getUser();
 	if (userError || !userData.user) redirect("/admin/login");
 
-	const { data: isMember, error } = await supabase.rpc("is_admin_member");
+	const { data: isMember, error } = await supabase.rpc("is_admin");
 	if (error || !isMember) {
 		// a signed-in account that is not an admin tried the admin area
 		log.warn("admin.denied", {
@@ -67,7 +67,7 @@ export async function isAdminSession() {
 
 	if (error || !userData.user) return false;
 
-	const { data: isMember } = await supabase.rpc("is_admin_member");
+	const { data: isMember } = await supabase.rpc("is_admin");
 
 	if (isMember !== true) return false;
 

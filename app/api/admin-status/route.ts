@@ -14,7 +14,7 @@ export async function GET() {
 
 		if (error || !data.user) return NextResponse.json({ admin: false }, { headers });
 
-		const { data: isMember } = await supabase.rpc("is_admin_member");
+		const { data: isMember } = await supabase.rpc("is_admin");
 
 		return NextResponse.json({ admin: isMember === true }, { headers });
 	} catch {
