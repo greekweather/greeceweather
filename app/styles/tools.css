@@ -1201,21 +1201,3 @@
 	gap: 10px;
 	margin: 14px 0;
 }
-
-.pmap-rain ul {
-	display: flex;
-	flex-basis: 100%;
-	flex-wrap: wrap;
-	gap: 6px 14px;
-	margin: 0;
-	padding: 0;
-	list-style: none;
-}
-
-.pmap-rain i {
-	display: inline-block;
-	width: 18px;
-	height: 12px;
-	margin-right: 5px;
-	border: 1px solid var(--border);
-}

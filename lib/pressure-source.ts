@@ -184,8 +184,8 @@ export async function buildPressureData(
 					let snow = 0;
 					for (let h = Math.max(0, hour - span + 1); h <= hour; h += 1) {
 						rain += Number(wet[h] ?? 0);
-						// 7 cm of snow hold about 10 mm of water
-						snow += Number(white?.[h] ?? 0) / 0.7;
+						// snowfall arrives in cm
+						snow += Number(white?.[h] ?? 0);
 					}
 					sums[`r${span}`][f][pointIndex] = Math.round(rain * 10);
 					sums[`s${span}`][f][pointIndex] = Math.round(snow * 10);

@@ -10,6 +10,7 @@ import {
 	RAIN_LEVELS,
 	rgb,
 	SNOW_COLORS,
+	SNOW_LEVELS,
 	temperatureColor,
 	topoArcs,
 	UPPER_WIND_STOPS,
@@ -498,26 +499,34 @@ export function PressureMap3D({
 									Ανά {span} ώρες
 								</button>
 							))}
-							{[
-								["Βροχή", RAIN_COLORS],
-								["Χιόνι (ισοδύναμο νερού)", SNOW_COLORS],
-							].map(([name, colors]) => (
-								<ul key={name as string}>
-									<li>
-										<b>{name as string}</b>
-									</li>
-									{(colors as typeof RAIN_COLORS).map((color, i) => (
-										<li key={RAIN_LEVELS[i]}>
-											<i style={{ background: rgb(color) }} />
-											{RAIN_LEVELS[i]}+ mm
-										</li>
-									))}
-								</ul>
-							))}
 						</div>
 					)}
 
 					<div className="pmap-legends">
+						{rain &&
+							(
+								[
+									["Βροχή", "mm", RAIN_LEVELS, RAIN_COLORS],
+									["Χιόνι", "cm", SNOW_LEVELS, SNOW_COLORS],
+								] as const
+							).map(([name, unit, levels, colors]) => (
+								<div className="pmap-legend" key={name}>
+									<h3>
+										{name} ανά {hours} ώρες
+									</h3>
+									<ul>
+										{levels.map((level, i) => (
+											<li key={level}>
+												<i style={{ background: rgb(colors[i]) }} />
+												<span>
+													{i === levels.length - 1 ? `${level}+` : `${level}–${levels[i + 1]}`}{" "}
+													{unit}
+												</span>
+											</li>
+										))}
+									</ul>
+								</div>
+							))}
 						<div className="pmap-legend">
 							<h3>
 								Ένταση ανέμου στα {t850 ? "850 hPa" : z500 ? "500 hPa" : zero ? "700 hPa" : "10 m"}

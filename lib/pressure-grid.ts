@@ -14,7 +14,7 @@ export type PressureData = {
 	/** unix seconds of every frame */
 	times: number[];
 	msl: number[][];
-	/** precipitation (r) and its snow part (s) of the last 3 and 6 hours, mm * 10 */
+	/** precipitation (r) and its snowfall (s) of the last 3 and 6 hours: mm * 10 and cm * 10 */
 	r3?: number[][];
 	s3?: number[][];
 	r6?: number[][];
@@ -463,8 +463,9 @@ export const RAIN_COLORS: [number, number, number][] = [
 	[245, 210, 40],
 	[240, 130, 30],
 	[215, 40, 40],
-	[150, 20, 140],
+	[105, 40, 25],
 ];
+export const SNOW_LEVELS = [0.1, 1, 5, 10, 20, 30, 50, 80]; // cm
 export const SNOW_COLORS: [number, number, number][] = [
 	[255, 214, 240],
 	[250, 170, 225],
@@ -476,11 +477,15 @@ export const SNOW_COLORS: [number, number, number][] = [
 	[65, 10, 105],
 ];
 export const DRY_COLOR: [number, number, number] = [226, 229, 224];
-export function rainColor(mm: number, snow: number): [number, number, number] {
+export function rainColor(mm: number, snowCm: number): [number, number, number] {
+	// 7 cm of snow hold about 10 mm of water: mostly snow is drawn by its depth
+	const snowy = snowCm / 0.7 > mm / 2;
+	const levels = snowy ? SNOW_LEVELS : RAIN_LEVELS;
+	const value = snowy ? snowCm : mm;
 	let band = -1;
-	while (band + 1 < RAIN_LEVELS.length && mm >= RAIN_LEVELS[band + 1]) band += 1;
+	while (band + 1 < levels.length && value >= levels[band + 1]) band += 1;
 	if (band < 0) return DRY_COLOR;
-	return (snow > mm / 2 ? SNOW_COLORS : RAIN_COLORS)[band];
+	return (snowy ? SNOW_COLORS : RAIN_COLORS)[band];
 }
 
 /** The wind scale of the map, and of its legend: speed in m/s, colour. */
