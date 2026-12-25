@@ -2,60 +2,44 @@
 
 import { useState } from "react";
 import { parseSounding, soundingToFields } from "@/lib/sounding";
-import { estimateStorm, type StormInput } from "@/lib/storm";
-
-const FIELDS: [keyof StormInput, string, number, string][] = [
-	["t", "Θερμοκρασία 2 m", 28, "°C"],
-	["td", "Σημείο δρόσου 2 m", 18, "°C"],
-	["t850", "T 850 hPa", 17, "°C"],
-	["td850", "Td 850 hPa", 12, "°C"],
-	["t700", "T 700 hPa", 6, "°C"],
-	["td700", "Td 700 hPa", -2, "°C"],
-	["t500", "T 500 hPa", -15, "°C"],
-	["ws", "Άνεμος εδάφους", 10, "km/h"],
-	["wd", "Διεύθυνση εδάφους", 160, "°"],
-	["ws500", "Άνεμος 500 hPa", 70, "km/h"],
-	["wd500", "Διεύθυνση 500 hPa", 240, "°"],
-];
-
-const GROUPS: { title: string; hint: string; keys: (keyof StormInput)[] }[] = [
-	{
-		title: "Στο έδαφος",
-		hint: "Η θερμοκρασία και η υγρασία κοντά στο έδαφος, το «καύσιμο» της καταιγίδας. Όσο ψηλότερο το σημείο δρόσου, τόσο περισσότερη ενέργεια.",
-		keys: ["t", "td"],
-	},
-	{
-		title: "Ανώτερα στρώματα",
-		hint: "Δείχνουν πόσο γρήγορα ψύχεται ο αέρας με το ύψος. Ο ψυχρός αέρας στα 500 hPa αυξάνει την αστάθεια, ο ξηρός στα 700 hPa τις ριπές.",
-		keys: ["t850", "td850", "t700", "td700", "t500"],
-	},
-	{
-		title: "Άνεμος",
-		hint: "Η διαφορά του ανέμου εδάφους και 500 hPa (διάτμηση) δείχνει αν η καταιγίδα θα οργανωθεί και θα κρατήσει. Κατεύθυνση: από πού φυσάει (0° = βορράς, 90° = ανατολή).",
-		keys: ["ws", "wd", "ws500", "wd500"],
-	},
-];
-
-const EXAMPLE = Object.fromEntries(FIELDS.map(([key, , value]) => [key, String(value)]));
+import { analyseStorm, estimateStorm, INDICES, type Key, type ProfileInput } from "@/lib/storm";
 
 const WIND = [
 	{ id: "kmh", label: "km/h", factor: 1 },
 	{ id: "kt", label: "kt", factor: 1.852 },
 	{ id: "ms", label: "m/s", factor: 3.6 },
 ];
-// sounding field name -> field of this tool
-const FROM_SOUNDING: Record<string, keyof StormInput> = {
-	t2m: "t",
-	td2m: "td",
-	t850: "t850",
-	td850: "td850",
-	t700: "t700",
-	td700: "td700",
-	t500: "t500",
-	windSpeed: "ws",
-	windDirection: "wd",
-	windSpeed500Kmh: "ws500",
-	windDirection500: "wd500",
+
+const GROUPS: { title: string; hint: string; keys: Key[] }[] = [
+	{
+		title: "Αστάθεια",
+		hint: "Πόση ενέργεια έχει η ατμόσφαιρα και πόσο εύκολα θα απελευθερωθεί. Ξεκίνα από CAPE και CIN.",
+		keys: ["cape", "cin", "li", "k", "tt"],
+	},
+	{
+		title: "Άνεμος και οργάνωση",
+		hint: "Καθορίζουν αν η καταιγίδα θα σβήσει γρήγορα ή θα οργανωθεί, θα διαρκέσει και θα περιστραφεί.",
+		keys: ["shear", "srh", "lcl"],
+	},
+	{
+		title: "Υγρασία και χαλάζι",
+		hint: "Πόσο νερό μπορεί να πέσει και αν το χαλάζι θα φτάσει στο έδαφος. Προαιρετικά.",
+		keys: ["pwat", "zero", "lapse"],
+	},
+];
+// a typical strong summer afternoon
+const EXAMPLE: Record<string, string> = {
+	cape: "1800",
+	cin: "-40",
+	li: "-5",
+	k: "32",
+	tt: "50",
+	shear: "60",
+	srh: "120",
+	lcl: "1200",
+	pwat: "32",
+	zero: "3800",
+	lapse: "7",
 };
 const CONFIDENCE = {
 	good: "Καλή αξιοπιστία",
@@ -71,46 +55,71 @@ export function StormCalculator() {
 	const [copied, setCopied] = useState(false);
 
 	const factor = WIND.find((w) => w.id === unit)?.factor ?? 1;
-	const number = (value = "") => (value.trim() ? Number(value.replace(",", ".")) : undefined);
-	const values: Partial<StormInput> = {};
-	for (const [key] of FIELDS) {
-		const value = number(text[key]);
-		if (value !== undefined) values[key] = key.startsWith("ws") ? value * factor : value;
+	const values: Partial<Record<Key, number>> = {};
+	for (const key of Object.keys(INDICES) as Key[]) {
+		const raw = text[key]?.trim();
+		if (raw)
+			values[key] =
+				Number(raw.replace(",", ".").replace("−", "-")) * (key === "shear" ? factor : 1);
 	}
-	const typed = Object.values<string>(text).some((value) => value.trim() !== "");
+	const typed = Object.keys(values).length > 0;
 	const notNumbers = Object.values(values).some(Number.isNaN);
 	const result = typed && !notNumbers ? estimateStorm(values) : null;
-	const type = result?.ok ? result.threats[0][1] : "";
-	// the same colours as the snow verdict: calm, caution, danger
 	const impossible = result?.ok ? result.impossible : false;
-	const step = impossible
-		? 5
-		: type.startsWith("Οργανωμένες")
-			? 3
-			: type.startsWith("Δεν")
-				? 0
-				: 2;
+	const type = result?.ok ? result.type : "";
+	const step = impossible ? 5 : result?.ok ? result.level : 0;
 
+	// a sounding does not carry the indices, so they are worked out from its levels
 	function importText(raw: string) {
 		const parsed = parseSounding(raw);
 		if (!parsed.ok) {
 			setStatus(parsed.error);
 			return;
 		}
-		const next: Record<string, string> = {};
-		for (const [from, value] of Object.entries(soundingToFields(parsed.values))) {
-			if (FROM_SOUNDING[from]) next[FROM_SOUNDING[from]] = value;
+		const f = soundingToFields(parsed.values);
+		const needed = [
+			f.t2m,
+			f.td2m,
+			f.t850,
+			f.td850,
+			f.t700,
+			f.td700,
+			f.t500,
+			f.windSpeed,
+			f.windDirection,
+			f.windSpeed500Kmh,
+			f.windDirection500,
+		];
+		if (needed.some((v) => !v)) {
+			setStatus(
+				"Από το ηχητικό λείπουν τιμές (θερμοκρασία, υγρασία ή άνεμος): γράψε τους δείκτες με το χέρι.",
+			);
+			return;
 		}
+		const [t, td, t850, td850, t700, td700, t500, ws, wd, ws500, wd500] = needed.map(Number);
+		const profile: ProfileInput = { t, td, t850, td850, t700, td700, t500, ws, wd, ws500, wd500 };
+		const r = analyseStorm(profile);
+		const whole = (v: number) => String(Math.round(v));
 		setUnit("kmh");
-		setText(next);
-		setStatus(`Διαβάστηκαν ${parsed.points.length} επίπεδα. ${parsed.notes.join(" ")}`);
+		setText({
+			cape: whole(r.cape),
+			cin: whole(r.cin),
+			li: r.li.toFixed(1),
+			k: whole(r.k),
+			tt: whole(r.tt),
+			shear: whole(r.shear),
+			lcl: whole(r.lcl),
+		});
+		setStatus(
+			"Οι δείκτες υπολογίστηκαν κατά προσέγγιση από το ηχητικό. Μπορείς να τους διορθώσεις.",
+		);
 	}
 
 	async function copy() {
 		if (!result?.ok) return;
 		try {
 			await navigator.clipboard.writeText(
-				`${type} · χαλάζι: ${result.threats[1][1]} · ριπές: ${result.threats[2][1]} (εκτίμηση, GreeceWeather.gr/tools/storm)`,
+				`${type} · χαλάζι: ${result.chances[1][1]}% · ριπές: ${result.chances[2][1]}% (εκτίμηση, GreeceWeather.gr/tools/storm)`,
 			);
 			setCopied(true);
 			window.setTimeout(() => setCopied(false), 2000);
@@ -172,30 +181,22 @@ export function StormCalculator() {
 							<p className="tool-muted">Θεωρητικό αποτέλεσμα, αν οι τιμές ήταν σωστές:</p>
 						)}
 
-						{[result.threats.slice(impossible ? 0 : 1), result.indices].map((rows) => (
-							<dl className="tool-facts" key={rows[0][0]}>
-								{rows.map(([name, value]) => (
-									<div key={name}>
-										<dt>{name}</dt>
-										<dd>{value}</dd>
-									</div>
+						{result.reasons.length > 0 && (
+							<ul className="tool-notes">
+								{result.reasons.map((reason) => (
+									<li key={reason}>{reason}</li>
 								))}
-							</dl>
-						))}
+							</ul>
+						)}
 
 						<p className={`tool-confidence ${result.confidence}`}>
 							{CONFIDENCE[result.confidence as keyof typeof CONFIDENCE]}
 						</p>
 
-						{result.assumed.length > 0 && (
-							<details className="tool-block">
-								<summary>Τι υποτέθηκε</summary>
-								<ul className="tool-notes">
-									{result.assumed.map((note) => (
-										<li key={note}>{note}</li>
-									))}
-								</ul>
-							</details>
+						{result.missing.length > 0 && (
+							<p className="tool-muted">
+								Για καλύτερη εκτίμηση συμπλήρωσε: {result.missing.join(", ")}.
+							</p>
 						)}
 
 						<button type="button" className="button secondary" onClick={copy}>
@@ -248,35 +249,39 @@ export function StormCalculator() {
 						<p className="tool-muted">{group.hint}</p>
 
 						<div className="tool-grid">
-							{FIELDS.filter(([key]) => group.keys.includes(key)).map(([key, label, , symbol]) => (
-								<label className="tool-field" key={key}>
-									<span>{label}</span>
-									<span className="tool-input">
-										<input
-											type="text"
-											inputMode={key.startsWith("t") ? "text" : "decimal"}
-											autoComplete="off"
-											value={text[key] ?? ""}
-											onChange={(event) => setText({ ...text, [key]: event.target.value })}
-										/>
-										{key.startsWith("ws") ? (
-											<select
-												aria-label="Μονάδα ανέμου"
-												value={unit}
-												onChange={(e) => setUnit(e.target.value)}
-											>
-												{WIND.map((w) => (
-													<option key={w.id} value={w.id}>
-														{w.label}
-													</option>
-												))}
-											</select>
-										) : (
-											<small>{symbol}</small>
-										)}
-									</span>
-								</label>
-							))}
+							{group.keys.map((key) => {
+								const [label, symbol, , , description] = INDICES[key];
+								return (
+									<label className="tool-field" key={key}>
+										<span>{label}</span>
+										<span className="tool-input">
+											<input
+												type="text"
+												inputMode="text"
+												autoComplete="off"
+												value={text[key] ?? ""}
+												onChange={(event) => setText({ ...text, [key]: event.target.value })}
+											/>
+											{key === "shear" ? (
+												<select
+													aria-label="Μονάδα διάτμησης"
+													value={unit}
+													onChange={(e) => setUnit(e.target.value)}
+												>
+													{WIND.map((w) => (
+														<option key={w.id} value={w.id}>
+															{w.label}
+														</option>
+													))}
+												</select>
+											) : (
+												<small>{symbol}</small>
+											)}
+										</span>
+										<small className="tool-muted">{description}</small>
+									</label>
+								);
+							})}
 						</div>
 					</fieldset>
 				))}

@@ -1,5 +1,5 @@
 // Surface-based parcel estimate from a few levels. Indicative, not a full sounding analysis.
-export type StormInput = Record<
+export type ProfileInput = Record<
 	"t" | "td" | "t850" | "td850" | "t700" | "td700" | "t500" | "ws" | "wd" | "ws500" | "wd500",
 	number
 >;
@@ -7,7 +7,7 @@ export type StormInput = Record<
 const es = (t: number) => 6.112 * Math.exp((17.62 * t) / (243.12 + t));
 const ratio = (t: number, p: number) => (0.622 * es(t)) / (p - es(t));
 
-export function analyseStorm(i: StormInput) {
+export function analyseStorm(i: ProfileInput) {
 	const env: [number, number][] = [
 		[1013, i.t],
 		[850, i.t850],
@@ -58,173 +58,225 @@ export function analyseStorm(i: StormInput) {
 	const shear = Math.hypot(b[0] - a[0], b[1] - a[1]); // km/h, surface to 500 hPa
 	const lcl = Math.max(0, 125 * (i.t - i.td));
 
-	const storms = cape >= 100 && cin > -150;
-	const severe = shear >= 65 && cape >= 800;
-	const hail =
-		!storms || cape < 500
-			? "απίθανο"
-			: cape > 2500 && shear >= 60
-				? "πάνω από 5 cm πιθανό"
-				: cape > 1500 || severe
-					? "2–5 cm"
-					: "μικρό, έως 2 cm";
-	const dry = i.t700 - i.td700;
-	const gust = !storms
-		? 0
-		: Math.round((35 + Math.sqrt(cape) * 0.9 + Math.min(dry, 20) * 1.5 + shear * 0.25) / 5) * 5;
-	const rain = !storms
-		? "—"
-		: k >= 35 || (i.td >= 20 && shear < 40)
-			? "πολύ ισχυρή, κίνδυνος πλημμύρας"
-			: k >= 28
-				? "ισχυρή"
-				: "μέτρια";
-	const lightning = !storms
-		? "απίθανοι"
-		: cape > 1500
-			? "πολύ συχνοί"
-			: cape > 500
-				? "συχνοί"
-				: "σποραδικοί";
-	const type = !storms
-		? "Δεν ευνοούνται καταιγίδες"
-		: severe
-			? "Οργανωμένες, πιθανές υπερκυτταρικές"
-			: shear >= 35
-				? "Πολυκυτταρικές ή γραμμές"
-				: "Μεμονωμένες, σύντομες";
-	const tornado = severe && lcl < 1200 && cape > 1000 ? "αυξημένος" : "χαμηλός";
-
-	return {
-		indices: [
-			["CAPE", `${Math.round(cape)} J/kg`],
-			["CIN", `${Math.round(cin)} J/kg`],
-			["Lifted Index", li.toFixed(1)],
-			["K", k.toFixed(0)],
-			["Total Totals", tt.toFixed(0)],
-			["Διάτμηση 0–6 km", `${Math.round(shear)} km/h`],
-			["LCL", `${Math.round(lcl)} m`],
-		],
-		threats: [
-			["Τύπος", type],
-			["Χαλάζι", hail],
-			["Ριπές ανέμου", gust ? `έως περίπου ${gust} km/h` : "—"],
-			["Βροχή", rain],
-			["Κεραυνοί", lightning],
-			["Ανεμοστρόβιλος", tornado],
-		],
-	};
+	return { cape, cin, li, k, tt, shear, lcl };
 }
 
-type Key = keyof StormInput;
-const NAMES: Record<Key, string> = {
-	t: "Θερμοκρασία 2 m",
-	td: "Σημείο δρόσου 2 m",
-	t850: "T 850 hPa",
-	td850: "Td 850 hPa",
-	t700: "T 700 hPa",
-	td700: "Td 700 hPa",
-	t500: "T 500 hPa",
-	ws: "Άνεμος εδάφους",
-	wd: "Διεύθυνση εδάφους",
-	ws500: "Άνεμος 500 hPa",
-	wd500: "Διεύθυνση 500 hPa",
-};
+// [label, unit, min, max, description]
+export const INDICES = {
+	cape: [
+		"CAPE",
+		"J/kg",
+		0,
+		8000,
+		"Η ενέργεια για ανοδικά ρεύματα. Κάτω από 500 μικρή, 1000–2500 σημαντική, πάνω από 2500 πολύ μεγάλη.",
+	],
+	cin: [
+		"CIN",
+		"J/kg",
+		-1000,
+		0,
+		"Το «καπάκι» που εμποδίζει την έναρξη (αρνητική τιμή). Από 0 έως −50 σπάει εύκολα, κάτω από −200 σχεδόν ποτέ.",
+	],
+	li: [
+		"Lifted Index",
+		"°C",
+		-15,
+		30,
+		"Διαφορά θερμοκρασίας περιβάλλοντος και ανυψούμενου αέρα στα 500 hPa. Αρνητικό σημαίνει αστάθεια, κάτω από −6 έντονη.",
+	],
+	k: [
+		"K index",
+		"",
+		-40,
+		50,
+		"Πόσο ευνοούνται καταιγίδες με πολλή βροχή. Πάνω από 30 συχνές, πάνω από 35 κίνδυνος πλημμύρας.",
+	],
+	tt: [
+		"Total Totals",
+		"",
+		0,
+		70,
+		"Αστάθεια από τη θερμοκρασία και υγρασία 850–500 hPa. Πάνω από 44 καταιγίδες, πάνω από 52 ισχυρές.",
+	],
+	shear: [
+		"Διάτμηση 0–6 km",
+		"km/h",
+		0,
+		250,
+		"Μεταβολή του ανέμου με το ύψος. Πάνω από 35 πολυκυτταρικές, πάνω από 65 πιθανές υπερκυτταρικές.",
+	],
+	srh: [
+		"SRH 0–3 km",
+		"m²/s²",
+		-500,
+		1000,
+		"Πόσο στρίβει ο άνεμος χαμηλά, άρα η τάση για περιστροφή. Πάνω από 150 αξιόλογη.",
+	],
+	lcl: [
+		"LCL",
+		"m",
+		0,
+		5000,
+		"Το ύψος της βάσης του νέφους. Χαμηλή βάση (κάτω από 1200 m) ευνοεί ανεμοστρόβιλο, ψηλή ευνοεί ριπές.",
+	],
+	pwat: [
+		"Υετίσιμο νερό (PWAT)",
+		"mm",
+		0,
+		80,
+		"Όλος ο υδρατμός της στήλης. Πάνω από 30 mm δυνατή βροχή, πάνω από 40 mm πολύ δυνατή.",
+	],
+	zero: [
+		"Ύψος ισόθερμης 0 °C",
+		"m",
+		0,
+		6000,
+		"Όσο ψηλότερα, τόσο περισσότερο λιώνει το χαλάζι πριν φτάσει στο έδαφος.",
+	],
+	lapse: [
+		"Πτώση θερμοκρασίας 700–500 hPa",
+		"°C/km",
+		-5,
+		15,
+		"Πάνω από 7 ισχυρά ανοδικά και χαλάζι. Πάνω από 9,8 είναι αδύνατο.",
+	],
+} as const;
 
-// Like the snow tool: any value is enough; the rest are filled in and reported.
-export function estimateStorm(input: Partial<StormInput>) {
-	const errors: string[] = [];
-	for (const key of Object.keys(input) as Key[]) {
-		const v = input[key];
-		if (v === undefined) continue;
-		const [min, max] = key.startsWith("wd")
-			? [0, 360]
-			: key.startsWith("ws")
-				? [0, 400]
-				: [-80, 55];
-		if (v < min || v > max)
-			errors.push(`${NAMES[key]}: η τιμή πρέπει να είναι από ${min} έως ${max}.`);
-	}
-	for (const [t, td] of [
-		["t", "td"],
-		["t850", "td850"],
-		["t700", "td700"],
-	] as const) {
-		if ((input[td] ?? -99) > (input[t] ?? 99))
-			errors.push(`${NAMES[td]}: δεν γίνεται να ξεπερνά τη θερμοκρασία.`);
-	}
+export type Key = keyof typeof INDICES;
+
+export function estimateStorm(input: Partial<Record<Key, number>>) {
+	const errors = (Object.keys(input) as Key[]).flatMap((key) => {
+		const [label, , min, max] = INDICES[key];
+		const value = input[key] as number;
+		return value < min || value > max
+			? [`${label}: η τιμή πρέπει να είναι από ${min} έως ${max}.`]
+			: [];
+	});
 	if (errors.length) return { ok: false as const, errors };
 
-	const assumed: string[] = [];
-	const full = {} as StormInput;
-	const fill = (key: Key, guess: number) => {
-		const given = input[key];
-		if (given === undefined) assumed.push(`${NAMES[key]}: ${Math.round(guess)}`);
-		full[key] = given ?? guess;
-	};
-	fill("t", input.t850 !== undefined ? input.t850 + 11 : Math.max(22, input.td ?? 22));
-	fill("td", full.t - 9);
-	fill("t850", full.t - 11);
-	fill("td850", Math.min(full.t850, full.td - 5));
-	fill("t700", full.t850 - 10);
-	fill("td700", full.t700 - 10);
-	fill("t500", full.t700 - 19);
-	fill("ws", 10);
-	fill("wd", 180);
-	fill("ws500", full.ws);
-	fill("wd500", input.ws500 === undefined ? full.wd : 250);
-
-	// only what was really typed is checked, between neighbouring levels
-	const given = (
-		[
-			["t", 0.1],
-			["t850", 1.46],
-			["t700", 3.01],
-			["t500", 5.57],
-		] as const
-	).filter(([key]) => input[key] !== undefined);
+	const { cape, cin, li, k, tt, shear, srh, lcl, pwat, zero, lapse } = input;
 	const issues: { severity: "error" | "warning"; text: string }[] = [];
-	for (let i = 1; i < given.length; i += 1) {
-		const [low, zLow] = given[i - 1];
-		const [high, zHigh] = given[i];
-		const gamma = (full[low] - full[high]) / (zHigh - zLow);
-		const surface = low === "t";
-		const layer = `Στο στρώμα ${surface ? "επιφάνεια" : NAMES[low]} – ${NAMES[high]} η θερμοκρασία πέφτει ${gamma.toFixed(1).replace(".", ",")} °C ανά km`;
-		if (gamma > (surface ? 12 : 9.8))
-			issues.push({
-				severity: "error",
-				text: `${layer}, περισσότερο από την ξηρή αδιαβατική (9,8 °C/km). Αυτό δεν συμβαίνει στην ατμόσφαιρα.`,
-			});
-		else if (gamma > (surface ? 9.8 : 8.5))
-			issues.push({
-				severity: "warning",
-				text: `${layer}: σπάνιο, μόνο με έντονη θέρμανση ή αστάθεια. Έλεγξε τις τιμές.`,
-			});
-	}
-	const impossible = issues.some((issue) => issue.severity === "error");
+	const issue = (when: boolean, text: string, severity: "error" | "warning" = "warning") => {
+		if (when) issues.push({ severity, text });
+	};
+	issue(
+		(lapse ?? 0) > 9.8,
+		"Η πτώση θερμοκρασίας ξεπερνά την ξηρή αδιαβατική (9,8 °C/km). Αυτό δεν συμβαίνει σε τέτοιο στρώμα.",
+		"error",
+	);
+	issue(
+		(cape ?? 0) > 1500 && (li ?? 0) > 2,
+		"Μεγάλο CAPE με θετικό Lifted Index: οι δύο τιμές αντιφάσκουν.",
+		"error",
+	);
+	issue(
+		(li ?? 0) < -5 && cape !== undefined && cape < 200,
+		"Πολύ αρνητικό Lifted Index με ελάχιστο CAPE: έλεγξε τις τιμές.",
+	);
+	const impossible = issues.some((i) => i.severity === "error");
 
-	const result = analyseStorm(full);
-	const value = (i: number) => Number.parseFloat(result.indices[i][1]);
-	const [cape, cin, shear] = [value(0), value(1), value(5)];
-	const sig = (x: number) => 1 / (1 + Math.exp(-x));
-	const storm = sig((cape - 500) / 250) * sig((cin + 100) / 30);
-	const percent = (p: number) => Math.round((p * 100) / 5) * 5;
-	const chances = [
+	const clamp = (x: number) => Math.min(1, Math.max(0, x));
+	const ramp = (x: number, low: number, high: number) => clamp((x - low) / (high - low));
+
+	// instability from whatever was given; CAPE counts double
+	const signs: number[] = [];
+	if (cape !== undefined) signs.push(ramp(cape, 100, 1500), ramp(cape, 100, 1500));
+	if (li !== undefined) signs.push(ramp(-li, -1, 5));
+	if (k !== undefined) signs.push(ramp(k, 20, 36));
+	if (tt !== undefined) signs.push(ramp(tt, 42, 54));
+	const unstable = signs.length ? signs.reduce((a, b) => a + b, 0) / signs.length : undefined;
+
+	// without CAPE, a rough equivalent from the other indices
+	const energy = cape ?? (unstable ?? 0) * 1500;
+	const cap = cin === undefined ? 1 : 1 - 0.9 * ramp(-cin, 50, 250);
+	const storm = (unstable ?? 0) * cap;
+	const wind = shear ?? 0;
+	const organised = ramp(wind, 30, 75);
+
+	// a high freezing level melts hail; steep mid-level lapse rates feed it
+	const melt = zero === undefined ? 1 : 1.15 - 0.45 * ramp(zero, 3000, 4800);
+	const steep = lapse === undefined ? 1 : 0.8 + 0.4 * ramp(lapse, 5.5, 8);
+	const hail = clamp(storm * (0.6 * ramp(energy, 500, 2500) + 0.4 * organised) * melt * steep);
+	const gusts = clamp(
+		storm * (0.4 * ramp(energy, 500, 2500) + 0.4 * organised + 0.2 * ramp(lcl ?? 1000, 800, 2500)),
+	);
+	const flood = clamp(
+		storm * (0.4 * ramp(pwat ?? 28, 20, 45) + 0.3 * ramp(k ?? 28, 24, 40) + 0.3 * (1 - organised)),
+	);
+	const supercell =
+		storm *
+		ramp(wind, 55, 80) *
+		ramp(energy, 500, 1500) *
+		(srh === undefined ? 0.8 : 0.4 + 0.6 * ramp(srh, 50, 250));
+	const tornado = supercell * ramp(srh ?? 100, 80, 300) * (1 - ramp(lcl ?? 1200, 1000, 2000));
+
+	const percent = (p: number) => Math.round(p * 20) * 5;
+	const chances: [string, number][] = [
 		["Καταιγίδα (αν υπάρξει έναυσμα)", percent(storm)],
-		["Χαλάζι 2 cm και άνω", percent(storm * sig((cape - 1700) / 450 + (shear - 55) / 25))],
-		["Ριπές άνω των 90 km/h", percent(storm * sig((cape - 1500) / 600 + (shear - 60) / 25))],
-		["Υπερκυτταρική", percent(storm * sig((shear - 70) / 10) * sig((cape - 800) / 300))],
-	] as [string, number][];
+		["Μεγάλο χαλάζι (2 cm και άνω)", percent(hail)],
+		["Καταστροφικές ριπές (90 km/h και άνω)", percent(gusts)],
+		["Τοπικές πλημμύρες", percent(flood)],
+		["Υπερκυτταρική", percent(supercell)],
+		["Ανεμοστρόβιλος", percent(tornado)],
+	];
 
-	const core: Key[] = ["t", "td", "t850", "t500", "ws500"];
-	const known = core.filter((key) => input[key] !== undefined).length;
-	const confidence = impossible
-		? "low"
-		: known === 5 && !issues.length
-			? "good"
-			: known >= 3
-				? "fair"
-				: "low";
+	const active = storm >= 0.2;
+	const type = !active
+		? unstable !== undefined && unstable >= 0.3
+			? "Αστάθεια με ισχυρό καπάκι: δύσκολα ξεσπά καταιγίδα"
+			: "Δεν ευνοούνται καταιγίδες"
+		: supercell >= 0.3
+			? "Οργανωμένες, πιθανές υπερκυτταρικές"
+			: wind >= 35
+				? "Πολυκυτταρικές ή γραμμές καταιγίδων"
+				: "Μεμονωμένες, σύντομες καταιγίδες";
+	const level = !active ? 0 : Math.max(hail, gusts, flood, supercell) >= 0.5 ? 3 : 2;
 
-	return { ok: true as const, ...result, chances, assumed, issues, impossible, confidence };
+	const reasons: string[] = [];
+	const say = (when: boolean, text: string) => when && reasons.push(text);
+	say(
+		energy >= 1500,
+		"Υπάρχει πολλή ενέργεια, άρα δυνατά ανοδικά ρεύματα που κρατούν μεγάλο χαλάζι στον αέρα.",
+	);
+	say(
+		(cin ?? 0) <= -100,
+		"Το καπάκι είναι ισχυρό: χρειάζεται έναυσμα, όπως μέτωπο, βουνό ή σύγκλιση ανέμων. Αν σπάσει, η έκρηξη μπορεί να είναι απότομη.",
+	);
+	say(
+		wind >= 65,
+		"Η ισχυρή διάτμηση χωρίζει τα ανοδικά από τα καθοδικά ρεύματα, έτσι η καταιγίδα διαρκεί περισσότερο.",
+	);
+	say(
+		active && shear !== undefined && wind < 30,
+		"Με ασθενή διάτμηση οι καταιγίδες σβήνουν γρήγορα, αλλά κινούνται αργά και ρίχνουν πολύ νερό στο ίδιο σημείο.",
+	);
+	say((zero ?? 0) >= 4000, "Η ψηλή ισόθερμη 0 °C λιώνει μέρος του χαλαζιού.");
+	say(
+		active && (lcl ?? 0) >= 2000,
+		"Η ψηλή βάση σημαίνει ξηρό αέρα από κάτω: ευνοούνται απότομες ριπές.",
+	);
+
+	const missing = (["cape", "cin", "shear"] as const)
+		.filter((key) => input[key] === undefined)
+		.map((key) => INDICES[key][0]);
+	const confidence =
+		impossible || unstable === undefined
+			? "low"
+			: !missing.length
+				? "good"
+				: missing.length === 1
+					? "fair"
+					: "low";
+
+	return {
+		ok: true as const,
+		type,
+		level,
+		chances,
+		reasons,
+		issues,
+		impossible,
+		missing,
+		confidence,
+	};
 }
