@@ -11,6 +11,13 @@ export const metadata: Metadata = {
 
 const TOOLS = [
 	{
+		href: "/tools/freezing-level",
+		title: "Ισόθερμη 0 °C (3D)",
+		text: "Σε τι ύψος βρίσκεται το παγωτικό επίπεδο στην Ευρώπη, με πρόγνωση 48 ωρών.",
+		uses: ["Παγωτικό επίπεδο", "Άνεμος 700 hPa", "Πρόγνωση 48 ωρών"],
+		icon: <MapIcon size={34} />,
+	},
+	{
 		href: "/tools/height-500",
 		title: "Ύψος 500 hPa (3D)",
 		text: "Αυλάκια και κορυφογραμμές πάνω από την Ευρώπη: δες από πού έρχεται ο ψυχρός αέρας, με άνεμο και πρόγνωση 48 ωρών.",
@@ -74,6 +81,16 @@ const TOOLS = [
 	},
 ];
 
+const GROUPS = [
+	{
+		id: "snow",
+		title: "Χιόνι και ψύχος",
+		tools: ["snow-level", "snow-map", "freezing-level", "temperature-850"],
+	},
+	{ id: "storm", title: "Καταιγίδες", tools: ["storm"] },
+	{ id: "synoptic", title: "Συστήματα και κυκλοφορία", tools: ["pressure-map", "height-500"] },
+];
+
 export default function ToolsPage() {
 	return (
 		<>
@@ -87,23 +104,38 @@ export default function ToolsPage() {
 
 			<section className="section">
 				<div className="container">
-					<div className="tool-cards">
-						{TOOLS.map((tool) => (
-							<Link className="tool-card" href={tool.href} key={tool.href}>
-								<span className="tool-card-icon">{tool.icon}</span>
-								<h2>{tool.title}</h2>
-								<p>{tool.text}</p>
-
-								<ul className="tool-chips" aria-label="Τι μπορείς να δώσεις">
-									{tool.uses.map((use) => (
-										<li key={use}>{use}</li>
-									))}
-								</ul>
-
-								<span className="button">Άνοιγμα εργαλείου</span>
-							</Link>
+					<nav className="tool-jump" aria-label="Κατηγορίες εργαλείων">
+						{GROUPS.map((group) => (
+							<a className="button secondary" href={`#${group.id}`} key={group.id}>
+								{group.title}
+							</a>
 						))}
-					</div>
+					</nav>
+
+					{GROUPS.map((group) => (
+						<section className="tool-category" id={group.id} key={group.id}>
+							<h2>{group.title}</h2>
+							<div className="tool-cards">
+								{group.tools
+									.flatMap((name) => TOOLS.filter((tool) => tool.href === `/tools/${name}`))
+									.map((tool) => (
+										<Link className="tool-card" href={tool.href} key={tool.href}>
+											<span className="tool-card-icon">{tool.icon}</span>
+											<h3>{tool.title}</h3>
+											<p>{tool.text}</p>
+
+											<ul className="tool-chips" aria-label="Τι μπορείς να δώσεις">
+												{tool.uses.map((use) => (
+													<li key={use}>{use}</li>
+												))}
+											</ul>
+
+											<span className="button">Άνοιγμα εργαλείου</span>
+										</Link>
+									))}
+							</div>
+						</section>
+					))}
 				</div>
 			</section>
 		</>

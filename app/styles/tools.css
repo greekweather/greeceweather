@@ -1081,3 +1081,25 @@
 :root[data-theme="dark"] .smap-line.settle {
 	border-color: #e9d5ff;
 }
+
+.tool-jump {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+	margin-bottom: 32px;
+}
+
+.tool-category {
+	margin-bottom: 44px;
+	scroll-margin-top: 90px;
+}
+
+.tool-category > h2 {
+	margin-bottom: 18px;
+	padding-bottom: 8px;
+	border-bottom: 2px solid var(--border);
+}
+
+.tool-card h3 {
+	font-size: 1.35rem;
+}

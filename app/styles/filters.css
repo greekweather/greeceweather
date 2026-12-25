@@ -251,47 +251,48 @@
 .search-options {
 	display: flex;
 	flex-wrap: wrap;
-	align-items: center;
-	gap: 8px;
+	gap: 10px 14px;
 	border: 0;
 	padding: 0;
-	margin: 0 0 16px;
+	margin: 0 0 18px;
 }
 
+/* the same heading, box and colours as the other filters */
 .search-options legend {
-	margin-bottom: 8px;
-	font-size: 0.8rem;
+	margin-bottom: 7px;
+	padding: 0;
 	font-weight: 700;
-	text-transform: uppercase;
-	letter-spacing: 0.06em;
+	color: var(--night);
 }
 
 .search-options label {
 	display: inline-flex;
 	align-items: center;
-	gap: 8px;
-	padding: 7px 14px;
-	border: 1px solid var(--border);
-	border-radius: 999px;
-	font-size: 0.9rem;
+	gap: 9px;
+	height: 44px;
+	box-sizing: border-box;
+	padding: 0 14px;
+	border: 1.5px solid var(--border);
+	border-radius: var(--radius-sm);
+	background: var(--surface);
+	color: var(--text);
 	cursor: pointer;
+	transition: border-color 0.18s ease;
+}
+
+.search-options label:hover,
+.search-options label:has(input:checked) {
+	border-color: var(--accent);
 }
 
 .search-options input {
+	width: 16px;
+	height: 16px;
+	margin: 0;
 	accent-color: var(--accent);
 }
 
-.search-options label:has(input:checked) {
-	background: var(--accent);
-	border-color: var(--accent);
-	color: #fff;
-}
-
-.search-options label:has(input:checked) input {
-	accent-color: #fff;
-}
-
 .search-options label:focus-within {
-	outline: 2px solid var(--accent);
+	outline: 3px solid var(--signal);
 	outline-offset: 2px;
 }

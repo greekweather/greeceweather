@@ -33,17 +33,19 @@ async function fetchBatch(
 	batch: { lat: number; lon: number }[],
 	fetcher: typeof fetch,
 	model: string | null,
-	kind: "msl" | "t850" | "z500",
+	kind: "msl" | "t850" | "z500" | "zero",
 ): Promise<Place[]> {
 	const params = new URLSearchParams({
 		latitude: batch.map((point) => point.lat).join(","),
 		longitude: batch.map((point) => point.lon).join(","),
 		hourly:
-			kind === "z500"
-				? "geopotential_height_500hPa,wind_speed_500hPa,wind_direction_500hPa"
-				: kind === "t850"
-					? "temperature_850hPa,wind_speed_850hPa,wind_direction_850hPa,pressure_msl"
-					: "pressure_msl,wind_speed_10m,wind_direction_10m",
+			kind === "zero"
+				? "freezing_level_height,wind_speed_700hPa,wind_direction_700hPa"
+				: kind === "z500"
+					? "geopotential_height_500hPa,wind_speed_500hPa,wind_direction_500hPa"
+					: kind === "t850"
+						? "temperature_850hPa,wind_speed_850hPa,wind_direction_850hPa,pressure_msl"
+						: "pressure_msl,wind_speed_10m,wind_direction_10m",
 		wind_speed_unit: "ms",
 		timeformat: "unixtime",
 		timezone: "GMT",
@@ -68,11 +70,11 @@ export async function buildPressureData(
 	fetcher: typeof fetch = fetch,
 	now = Date.now(),
 	pauseMs = 400,
-	kind: "msl" | "t850" | "z500" = "msl",
+	kind: "msl" | "t850" | "z500" | "zero" = "msl",
 ): Promise<PressureData> {
 	const points = gridPoints();
 	const places: Place[] = [];
-	let model: string | null = "ecmwf_ifs025";
+	let model: string | null = kind === "zero" ? null : "ecmwf_ifs025";
 
 	for (let i = 0; i < points.length; i += BATCH) {
 		const batch = points.slice(i, i + BATCH);
@@ -134,27 +136,33 @@ export async function buildPressureData(
 
 		const pressure = pick(
 			hourly,
-			kind === "z500"
-				? "geopotential_height_500hPa"
-				: kind === "t850"
-					? "temperature_850hPa"
-					: "pressure_msl",
+			kind === "zero"
+				? "freezing_level_height"
+				: kind === "z500"
+					? "geopotential_height_500hPa"
+					: kind === "t850"
+						? "temperature_850hPa"
+						: "pressure_msl",
 		);
 		const speed = pick(
 			hourly,
-			kind === "z500"
-				? "wind_speed_500hPa"
-				: kind === "t850"
-					? "wind_speed_850hPa"
-					: "wind_speed_10m",
+			kind === "zero"
+				? "wind_speed_700hPa"
+				: kind === "z500"
+					? "wind_speed_500hPa"
+					: kind === "t850"
+						? "wind_speed_850hPa"
+						: "wind_speed_10m",
 		);
 		const direction = pick(
 			hourly,
-			kind === "z500"
-				? "wind_direction_500hPa"
-				: kind === "t850"
-					? "wind_direction_850hPa"
-					: "wind_direction_10m",
+			kind === "zero"
+				? "wind_direction_700hPa"
+				: kind === "z500"
+					? "wind_direction_500hPa"
+					: kind === "t850"
+						? "wind_direction_850hPa"
+						: "wind_direction_10m",
 		);
 
 		const sea = pick(hourly, "pressure_msl");
@@ -165,7 +173,8 @@ export async function buildPressureData(
 
 			const p = pressure?.[hour];
 
-			if (typeof p === "number") msl[f][pointIndex] = Math.round(p * (kind === "z500" ? 1 : 10)); // metres / 10 = dam
+			if (typeof p === "number")
+				msl[f][pointIndex] = Math.round(p * (kind === "zero" ? 0.1 : kind === "z500" ? 1 : 10)); // metres end up as dam (z500) or hundreds (zero)
 
 			const s = speed?.[hour];
 			const d = direction?.[hour];

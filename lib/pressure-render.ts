@@ -79,17 +79,19 @@ export class PressureScene {
 	layers: Layers = { wind: true, borders: true, isobars: true, centers: true };
 	interval: 2 | 4 = 4;
 	/** what the surface shows: sea level pressure, or the temperature at 850 hPa */
-	variable: "msl" | "t850" | "z500" = "msl";
+	variable: "msl" | "t850" | "z500" | "zero" = "msl";
 
 	private heightOf(value: number) {
 		// one degree stands as high as 0.9 hPa
 		// 500 hPa heights (dam) are drawn around 552, temperatures around 0
 		const level =
-			this.variable === "t850"
-				? 1013.25 + value * 0.9
-				: this.variable === "z500"
-					? 1013.25 + (value - 552) * 0.9
-					: value;
+			this.variable === "zero"
+				? 1013.25 + (value - 25) * 1.2
+				: this.variable === "t850"
+					? 1013.25 + value * 0.9
+					: this.variable === "z500"
+						? 1013.25 + (value - 552) * 0.9
+						: value;
 		return surfaceHeight(this.view, level);
 	}
 	dark = false;
@@ -272,9 +274,11 @@ export class PressureScene {
 			const base =
 				this.variable === "t850"
 					? temperatureColor(pressure)
-					: this.variable === "z500"
-						? temperatureColor((pressure - 552) * 0.7)
-						: pressureColor(pressure);
+					: this.variable === "zero"
+						? temperatureColor((pressure - 25) * 0.9)
+						: this.variable === "z500"
+							? temperatureColor((pressure - 552) * 0.7)
+							: pressureColor(pressure);
 			const color = rgb(
 				[
 					Math.min(255, base[0] * factor),
@@ -483,9 +487,17 @@ export class PressureScene {
 			ctx.font = '700 12px system-ui, -apple-system, "Segoe UI", sans-serif';
 			ctx.lineWidth = 3;
 			ctx.strokeStyle = palette.halo;
-			ctx.strokeText(String(Math.round(center.pressure)), top.x, top.y + 26);
+			ctx.strokeText(
+				String(Math.round(center.pressure) * (this.variable === "zero" ? 100 : 1)),
+				top.x,
+				top.y + 26,
+			);
 			ctx.fillStyle = color;
-			ctx.fillText(String(Math.round(center.pressure)), top.x, top.y + 26);
+			ctx.fillText(
+				String(Math.round(center.pressure) * (this.variable === "zero" ? 100 : 1)),
+				top.x,
+				top.y + 26,
+			);
 		}
 	}
 
