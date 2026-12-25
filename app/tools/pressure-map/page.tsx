@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PressureMap3D } from "@/components/tools/PressureMap3D";
+import { ToolDisclaimer } from "@/components/tools/ToolDisclaimer";
 
 export const metadata: Metadata = {
 	title: "Χάρτης πίεσης 3D · Εργαλεία · GreeceWeather",
@@ -29,6 +30,8 @@ export default function PressureMapPage() {
 			<section className="section">
 				<div className="container">
 					<PressureMap3D />
+
+					<ToolDisclaimer kind="map" />
 
 					<details className="tool-about">
 						<summary>Πώς διαβάζεται ο χάρτης</summary>

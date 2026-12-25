@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PressureMap3D } from "@/components/tools/PressureMap3D";
+import { ToolDisclaimer } from "@/components/tools/ToolDisclaimer";
 
 export const metadata: Metadata = {
 	title: "Θερμοκρασία 850 hPa 3D · Εργαλεία · GreeceWeather",
@@ -28,6 +29,8 @@ export default function Temperature850Page() {
 			<section className="section">
 				<div className="container">
 					<PressureMap3D variable="t850" />
+
+					<ToolDisclaimer kind="map" />
 
 					<details className="tool-about">
 						<summary>Πώς διαβάζεται ο χάρτης</summary>

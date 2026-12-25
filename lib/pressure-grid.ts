@@ -393,6 +393,7 @@ export function findCenters(field: Field, radiusDegrees = 7, prominence = 2): Ce
 // ---- colours ---------------------------------------------------------------------------------
 
 const PRESSURE_STOPS: [number, [number, number, number]][] = [
+	[910, [25, 0, 30]],
 	[935, [60, 0, 60]],
 	[950, [95, 5, 60]],
 	[965, [140, 20, 45]],
@@ -403,7 +404,7 @@ const PRESSURE_STOPS: [number, [number, number, number]][] = [
 	[1036, [90, 140, 212]],
 	[1048, [28, 66, 170]],
 	[1058, [40, 30, 130]],
-	[1068, [30, 5, 75]],
+	[1075, [20, 0, 55]],
 ];
 
 function ramp(
@@ -433,15 +434,20 @@ function ramp(
 export const pressureColor = (hPa: number) => ramp(PRESSURE_STOPS, hPa);
 
 const TEMPERATURE_STOPS: [number, [number, number, number]][] = [
-	[-25, [94, 60, 153]],
-	[-15, [44, 100, 190]],
-	[-5, [120, 185, 225]],
-	[0, [236, 236, 236]],
-	[8, [250, 215, 110]],
-	[18, [230, 110, 50]],
-	[28, [160, 30, 40]],
+	[-30, [110, 40, 150]],
+	[-22, [70, 60, 175]],
+	[-14, [35, 105, 200]],
+	[-6, [60, 175, 220]],
+	[-2, [175, 225, 240]],
+	[2, [190, 230, 165]],
+	[6, [245, 230, 100]],
+	[14, [245, 155, 50]],
+	[22, [220, 65, 45]],
+	[30, [130, 20, 50]],
 ];
-export const temperatureColor = (celsius: number) => ramp(TEMPERATURE_STOPS, celsius);
+// flat bands of 4 degrees are far easier to read than a smooth blend
+export const temperatureColor = (celsius: number) =>
+	ramp(TEMPERATURE_STOPS, Math.floor(celsius / 4) * 4 + 2);
 
 /** The wind scale of the map, and of its legend: speed in m/s, colour. */
 export const WIND_STOPS: [number, [number, number, number]][] = [

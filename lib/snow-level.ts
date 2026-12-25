@@ -809,6 +809,37 @@ export function estimateSnowLevel(input: SnowInput, measuring = false): SnowResu
 		}
 	}
 
+	// cold air holds very little water (Clausius–Clapeyron): about half for every 10 °C less
+	const rain = input.precipitation;
+	if (finite(rain) && finite(input.t850) && input.t850 <= -15 && rain > 5)
+		issue(
+			"warning",
+			"Πολύ δύσκολο: τόσο ψυχρός αέρας κρατά πολύ λίγο υδρατμό για τόσο έντονο υετό.",
+		);
+	if (finite(rain) && finite(input.t2m) && input.t2m <= -5 && rain > 8)
+		issue(
+			"warning",
+			"Πολύ δύσκολο: τόσο έντονος υετός με τέτοιο παγετό είναι εξαιρετικά σπάνιος.",
+		);
+	if (finite(rain) && finite(input.rh2m) && rain > 1 && input.rh2m < 40)
+		issue(
+			"warning",
+			"Πολύ δύσκολο: με τόσο ξηρό αέρα ο υετός εξατμίζεται πριν φτάσει στο έδαφος.",
+		);
+	if (
+		finite(input.month) &&
+		input.month >= 6 &&
+		input.month <= 9 &&
+		finite(input.t850) &&
+		input.t850 <= -5
+	)
+		issue(
+			"warning",
+			"Πολύ δύσκολο: τέτοια θερμοκρασία στα 850 hPa το καλοκαίρι δεν συνηθίζεται στην Ελλάδα.",
+		);
+	if (finite(input.t500) && input.t500 < -45)
+		issue("warning", "Πολύ δύσκολο: κάτω από −45 °C στα 500 hPa είναι ακραίο για την Ελλάδα.");
+
 	if (finite(input.t850) && finite(input.t500)) {
 		const dz = (z500 - z850) / 1000;
 		const wanted = [input.t850 - 5 * dz, input.t850 - 7 * dz];

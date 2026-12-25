@@ -1136,3 +1136,61 @@
 .tool-grid .tool-field > span:first-child {
 	align-self: end;
 }
+
+.tool-disclaimer {
+	margin: 24px 0;
+	padding: 16px 18px;
+	border: 1.5px solid var(--border);
+	border-left: 5px solid var(--signal);
+	border-radius: var(--radius-sm);
+	background: var(--surface);
+}
+
+.tool-disclaimer p {
+	margin: 4px 0 0;
+	color: var(--muted);
+}
+
+/* reliability as a badge with a three-step meter */
+.tool-confidence,
+.tool-confidence.low {
+	display: inline-flex;
+	align-items: center;
+	justify-self: start;
+	gap: 10px;
+	padding: 7px 14px;
+	border: 1.5px solid var(--border);
+	border-radius: 999px;
+	background: var(--surface);
+	font-weight: 700;
+}
+
+.tool-confidence::before {
+	content: "";
+	width: 30px;
+	height: 12px;
+	background: linear-gradient(
+		90deg,
+		var(--meter) 0 8px,
+		transparent 0 11px,
+		var(--meter-2) 0 19px,
+		transparent 0 22px,
+		var(--meter-3) 0
+	);
+}
+
+.tool-confidence.good {
+	--meter: #2e8b57;
+	--meter-2: #2e8b57;
+	--meter-3: #2e8b57;
+}
+.tool-confidence.fair {
+	--meter: #d99a00;
+	--meter-2: #d99a00;
+	--meter-3: #d9dee3;
+}
+.tool-confidence.low {
+	--meter: #c94a3a;
+	--meter-2: #d9dee3;
+	--meter-3: #d9dee3;
+}

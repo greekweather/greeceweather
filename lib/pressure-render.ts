@@ -275,7 +275,7 @@ export class PressureScene {
 				this.variable === "t850"
 					? temperatureColor(pressure)
 					: this.variable === "zero"
-						? temperatureColor((pressure - 25) * 0.9)
+						? temperatureColor((pressure - 24) * 1.2)
 						: this.variable === "z500"
 							? temperatureColor((pressure - 552) * 0.7)
 							: pressureColor(pressure);

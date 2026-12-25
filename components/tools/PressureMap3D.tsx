@@ -520,17 +520,17 @@ export function PressureMap3D({
 								className="pmap-bar-colors"
 								style={{
 									background: `linear-gradient(90deg, ${(zero
-										? [0, 8, 16, 25, 32, 40, 48]
+										? [0, 6, 12, 18, 24, 30, 36, 42, 48]
 										: z500
 											? [500, 516, 532, 552, 564, 576, 592]
 											: t850
-												? [-25, -15, -5, 0, 8, 18, 28]
-												: [935, 965, 990, 1013, 1035, 1050, 1068]
+												? [-30, -22, -14, -6, -2, 2, 6, 14, 22, 30]
+												: [910, 940, 975, 1013, 1035, 1055, 1075]
 									)
 										.map((p) =>
 											rgb(
 												zero
-													? temperatureColor((p - 25) * 0.9)
+													? temperatureColor((p - 24) * 1.2)
 													: z500
 														? temperatureColor((p - 552) * 0.7)
 														: (t850 ? temperatureColor : pressureColor)(p),
@@ -540,9 +540,9 @@ export function PressureMap3D({
 								}}
 							/>
 							<div className="pmap-bar-scale">
-								<span>{zero ? "0 m" : t850 ? "−25" : z500 ? 500 : 935}</span>
-								<span>{zero ? "2500 m" : t850 ? 0 : z500 ? 552 : 1013}</span>
-								<span>{zero ? "4800 m" : t850 ? "28 °C" : z500 ? "592 dam" : "1068 hPa"}</span>
+								<span>{zero ? "0 m" : t850 ? "−30" : z500 ? 500 : 910}</span>
+								<span>{zero ? "2400 m" : t850 ? 0 : z500 ? 552 : 1013}</span>
+								<span>{zero ? "4800 m" : t850 ? "30 °C" : z500 ? "592 dam" : "1075 hPa"}</span>
 							</div>
 							<p className="tool-muted">
 								{zero

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { StormCalculator } from "@/components/tools/StormCalculator";
+import { ToolDisclaimer } from "@/components/tools/ToolDisclaimer";
 import { MapIcon } from "@/components/tools/ToolIcons";
 
 export const metadata: Metadata = {
@@ -32,6 +33,8 @@ export default function StormPage() {
 				<div className="container">
 					<StormCalculator />
 
+					<ToolDisclaimer kind="calc" />
+
 					<details className="tool-about">
 						<summary>Πώς υπολογίζεται και πόσο να το εμπιστευτείς</summary>
 						<p>
@@ -40,7 +43,9 @@ export default function StormPage() {
 							τη βαθμολογία στους επιμέρους κινδύνους.
 						</p>
 						<p>
-							Τα ποσοστά είναι εμπειρική εκτίμηση, όχι επίσημη πιθανότητα. Καμία τιμή δεν εγγυάται
+							Χρησιμοποιούνται η θεωρία του ανυψούμενου πακέτου, η ταχύτητα πτώσης του χαλαζιού, ο
+							αριθμός Bulk Richardson και ο δείκτης STP. Τα ποσοστά δείχνουν πόσο κοντά είναι οι
+							τιμές στα φυσικά όρια, δεν είναι στατιστική πιθανότητα. Καμία τιμή δεν εγγυάται
 							καταιγίδα χωρίς έναυσμα. Για προειδοποιήσεις συμβουλέψου την ΕΜΥ.
 						</p>
 					</details>

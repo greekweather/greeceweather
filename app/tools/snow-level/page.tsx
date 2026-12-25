@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SnowLevelCalculator } from "@/components/tools/SnowLevelCalculator";
+import { ToolDisclaimer } from "@/components/tools/ToolDisclaimer";
 import { SnowIcon } from "@/components/tools/ToolIcons";
 
 export const metadata: Metadata = {
@@ -32,6 +33,8 @@ export default function SnowLevelPage() {
 			<section className="section">
 				<div className="container">
 					<SnowLevelCalculator />
+
+					<ToolDisclaimer kind="calc" />
 
 					<details className="tool-about">
 						<summary>Πώς υπολογίζεται και πόσο να το εμπιστευτείς</summary>

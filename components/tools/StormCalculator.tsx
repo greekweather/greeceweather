@@ -181,6 +181,15 @@ export function StormCalculator() {
 							<p className="tool-muted">Θεωρητικό αποτέλεσμα, αν οι τιμές ήταν σωστές:</p>
 						)}
 
+						<dl className="tool-facts">
+							{result.physics.map(([name, value]) => (
+								<div key={name}>
+									<dt>{name}</dt>
+									<dd>{value}</dd>
+								</div>
+							))}
+						</dl>
+
 						{result.reasons.length > 0 && (
 							<ul className="tool-notes">
 								{result.reasons.map((reason) => (

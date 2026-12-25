@@ -67,7 +67,7 @@ export const INDICES = {
 		"CAPE",
 		"J/kg",
 		0,
-		8000,
+		11000,
 		"Η ενέργεια για ανοδικά ρεύματα. Κάτω από 500 μικρή, 1000–2500 σημαντική, πάνω από 2500 πολύ μεγάλη.",
 	],
 	cin: [
@@ -157,7 +157,11 @@ export function estimateStorm(input: Partial<Record<Key, number>>) {
 	const { cape, cin, li, k, tt, shear, srh, lcl, pwat, zero, lapse } = input;
 	const issues: { severity: "error" | "warning"; text: string }[] = [];
 	const issue = (when: boolean, text: string, severity: "error" | "warning" = "warning") => {
-		if (when) issues.push({ severity, text });
+		if (when)
+			issues.push({
+				severity,
+				text: `${severity === "error" ? "Αδύνατο" : "Πολύ δύσκολο"}: ${text}`,
+			});
 	};
 	issue(
 		(lapse ?? 0) > 9.8,
@@ -172,6 +176,84 @@ export function estimateStorm(input: Partial<Record<Key, number>>) {
 	issue(
 		(li ?? 0) < -5 && cape !== undefined && cape < 200,
 		"Πολύ αρνητικό Lifted Index με ελάχιστο CAPE: έλεγξε τις τιμές.",
+	);
+	// combinations that the atmosphere all but never produces
+	const has = (v: number | undefined, test: (x: number) => boolean) => v !== undefined && test(v);
+	issue(
+		has(zero, (z) => z < 500) && has(cape, (c) => c > 1000),
+		"Με την ισόθερμη 0 °C σχεδόν στο έδαφος, τόσο μεγάλο CAPE δεν συμβαίνει.",
+		"error",
+	);
+	issue(
+		has(zero, (z) => z >= 500 && z < 1800) && has(cape, (c) => c > 2000),
+		"Τόσο ισχυρή αστάθεια με τόσο χαμηλή ισόθερμη 0 °C είναι εξαιρετικά σπάνια.",
+	);
+	issue(
+		has(zero, (z) => z < 1000) && has(pwat, (p) => p > 30),
+		"Πολύ ψυχρή ατμόσφαιρα δεν χωράει τόσο υδρατμό (PWAT).",
+		"error",
+	);
+	issue(
+		has(pwat, (p) => p < 12) && has(cape, (c) => c > 3000),
+		"Πολύ μεγάλο CAPE με τόσο ξηρή στήλη: έλεγξε τις τιμές.",
+	);
+	issue(
+		has(pwat, (p) => p < 15) && has(k, (v) => v > 38),
+		"Τόσο υψηλό K με τόσο λίγο υδρατμό δεν συνηθίζεται.",
+	);
+	issue(
+		has(cape, (c) => c > 6000),
+		"CAPE πάνω από 6000 J/kg είναι ακραίο, σχεδόν άγνωστο στην Ελλάδα.",
+	);
+	issue(
+		has(lapse, (l) => l < 4) && has(cape, (c) => c > 3000),
+		"Με τόσο ασθενή πτώση θερμοκρασίας, τόσο μεγάλο CAPE είναι απίθανο.",
+	);
+	issue(
+		has(zero, (z) => z > 5200),
+		"Ισόθερμη 0 °C πάνω από τα 5200 m είναι ακραία τιμή.",
+	);
+	// rules that follow from how the indices are defined
+	issue(
+		has(li, (l) => l < 0) && has(cape, (c) => c < -(li as number) * 40),
+		"Τόσο αρνητικό Lifted Index σημαίνει αισθητή άνωση, άρα μεγαλύτερο CAPE.",
+	);
+	issue(
+		has(li, (l) => l < 0) && has(cape, (c) => c > -(li as number) * 600),
+		"Τόσο μεγάλο CAPE θέλει πολύ πιο αρνητικό Lifted Index.",
+	);
+	issue(
+		has(li, (l) => l > 3) && has(cape, (c) => c > 500),
+		"Με σαφώς θετικό Lifted Index δεν βγαίνει τέτοιο CAPE.",
+	);
+	issue(
+		has(tt, (t) => t >= 55) && has(cape, (c) => c < 500),
+		"TT από 55 και πάνω δείχνει πολύ απότομη πτώση θερμοκρασίας με υγρασία: με τόσο μικρό CAPE σχεδόν δεν συνδυάζεται.",
+	);
+	issue(
+		has(tt, (t) => t >= 55) && has(li, (l) => l > 1),
+		"Τόσο υψηλό TT με θετικό Lifted Index σχεδόν δεν συνδυάζεται.",
+	);
+	issue(
+		has(lapse, (l) => l > 0) && has(tt, (t) => t > 2 * 4.1 * (lapse as number) + 6),
+		"Το TT δεν μπορεί να είναι τόσο υψηλό με αυτή την πτώση θερμοκρασίας (TT ≤ 2 × διαφορά T850 − T500).",
+	);
+	issue(
+		has(tt, (t) => t > 70),
+		"TT πάνω από 70 δεν παρατηρείται.",
+	);
+	issue(
+		has(k, (v) => v > 35) && has(tt, (t) => t < 40),
+		"K πάνω από 35 με TT κάτω από 40 σχεδόν δεν συνδυάζεται.",
+	);
+	const shearMs = (shear ?? 0) / 3.6;
+	issue(
+		shear !== undefined && has(srh, (v) => Math.abs(v) > 1.5 * shearMs * shearMs + 80),
+		"Τόσο μεγάλο SRH χρειάζεται πολύ ισχυρότερη διάτμηση.",
+	);
+	issue(
+		has(lcl, (v) => v > 3000) && has(pwat, (p) => p > 40),
+		"Βάση νέφους πάνω από 3000 m σημαίνει ξηρό αέρα χαμηλά (περίπου 125 m ανά °C διαφοράς T − Td), όχι τόσο υγρή στήλη.",
 	);
 	const impossible = issues.some((i) => i.severity === "error");
 
@@ -193,31 +275,54 @@ export function estimateStorm(input: Partial<Record<Key, number>>) {
 	const wind = shear ?? 0;
 	const organised = ramp(wind, 30, 75);
 
-	// a high freezing level melts hail; steep mid-level lapse rates feed it
-	const melt = zero === undefined ? 1 : 1.15 - 0.45 * ramp(zero, 3000, 4800);
-	const steep = lapse === undefined ? 1 : 0.8 + 0.4 * ramp(lapse, 5.5, 8);
-	const hail = clamp(storm * (0.6 * ramp(energy, 500, 2500) + 0.4 * organised) * melt * steep);
-	const gusts = clamp(
-		storm * (0.4 * ramp(energy, 500, 2500) + 0.4 * organised + 0.2 * ramp(lcl ?? 1000, 800, 2500)),
-	);
+	// parcel theory: the fastest possible updraft is sqrt(2 CAPE); entrainment roughly halves it
+	const updraft = Math.sqrt(2 * Math.max(0, energy));
+	const U = wind / 3.6;
+	const sig = (x: number) => 1 / (1 + Math.exp(-x));
+	// a 2 cm hailstone falls at about 24 m/s, so the updraft has to be faster than that
+	const melt = zero === undefined ? 1 : 1.1 - 0.5 * ramp(zero, 3000, 5000);
+	const snowy = zero !== undefined && zero < 600;
+	const hail = clamp(storm * sig((0.5 * updraft - 23.7) / 5) * (0.6 + 0.4 * organised) * melt);
+	// downdraft from evaporation under the cloud base, plus part of the wind aloft (m/s)
+	const depth = (lcl ?? 1000) / 1000;
+	const down = Math.sqrt((2 * 9.81 * (3.8 * depth) * depth * 500) / 290);
+	const gust = Math.hypot(down + 0.2 * updraft, 0.5 * U);
+	const gusts = clamp(storm * sig((gust - 25) / 4));
 	const flood = clamp(
-		storm * (0.4 * ramp(pwat ?? 28, 20, 45) + 0.3 * ramp(k ?? 28, 24, 40) + 0.3 * (1 - organised)),
+		(snowy ? 0.2 : 1) * storm * (0.6 * ramp(pwat ?? 28, 20, 45) + 0.4 * (1 - organised)),
 	);
-	const supercell =
-		storm *
-		ramp(wind, 55, 80) *
-		ramp(energy, 500, 1500) *
-		(srh === undefined ? 0.8 : 0.4 + 0.6 * ramp(srh, 50, 250));
-	const tornado = supercell * ramp(srh ?? 100, 80, 300) * (1 - ramp(lcl ?? 1200, 1000, 2000));
+	// bulk Richardson number (Weisman and Klemp): supercells mostly between 10 and 45
+	const brn = U > 0 ? energy / (0.5 * U * U) : undefined;
+	const balance =
+		brn === undefined ? 0 : brn < 10 ? brn / 10 : brn <= 45 ? 1 : clamp(1 - (brn - 45) / 55);
+	const supercell = storm * sig((U - 18) / 2.5) * balance;
+	// significant tornado parameter (Thompson et al.)
+	const stp =
+		srh === undefined || U < 12.5
+			? 0
+			: (energy / 1500) *
+				clamp((2000 - (lcl ?? 1200)) / 1000) *
+				(Math.max(0, srh) / 150) *
+				Math.min(1.5, U / 20) *
+				clamp((200 + (cin ?? 0)) / 150);
+	const tornado = storm * Math.min(0.95, 0.35 * stp);
 
-	const percent = (p: number) => Math.round(p * 20) * 5;
+	const physics: [string, string][] = [
+		["Μέγιστο θεωρητικό ανοδικό", `${Math.round(updraft)} m/s`],
+		["Εκτιμώμενη ριπή καθοδικού", `${Math.round((gust * 3.6) / 5) * 5} km/h`],
+		["Bulk Richardson (BRN)", brn === undefined ? "—" : String(Math.round(brn))],
+		["Δείκτης ανεμοστρόβιλου (STP)", srh === undefined ? "χρειάζεται SRH" : stp.toFixed(1)],
+	];
+
+	// never 100: nothing in the weather is certain
+	const percent = (p: number) => Math.min(95, Math.round(p * 20) * 5);
 	const chances: [string, number][] = [
 		["Καταιγίδα (αν υπάρξει έναυσμα)", percent(storm)],
 		["Μεγάλο χαλάζι (2 cm και άνω)", percent(hail)],
 		["Καταστροφικές ριπές (90 km/h και άνω)", percent(gusts)],
-		["Τοπικές πλημμύρες", percent(flood)],
+		["Πλημμύρες", percent(flood)],
 		["Υπερκυτταρική", percent(supercell)],
-		["Ανεμοστρόβιλος", percent(tornado)],
+		["Πιθανότητα ανεμοστρόβιλου", percent(tornado)],
 	];
 
 	const active = storm >= 0.2;
@@ -226,7 +331,9 @@ export function estimateStorm(input: Partial<Record<Key, number>>) {
 			? "Αστάθεια με ισχυρό καπάκι: δύσκολα ξεσπά καταιγίδα"
 			: "Δεν ευνοούνται καταιγίδες"
 		: supercell >= 0.3
-			? "Οργανωμένες, πιθανές υπερκυτταρικές"
+			? supercell >= 0.7
+				? "Καλά οργανωμένες, πολύ ευνοϊκό περιβάλλον για υπερκύτταρα"
+				: "Οργανωμένες, ευνοείται η ανάπτυξη υπερκυττάρων"
 			: wind >= 35
 				? "Πολυκυτταρικές ή γραμμές καταιγίδων"
 				: "Μεμονωμένες, σύντομες καταιγίδες";
@@ -234,6 +341,10 @@ export function estimateStorm(input: Partial<Record<Key, number>>) {
 
 	const reasons: string[] = [];
 	const say = (when: boolean, text: string) => when && reasons.push(text);
+	say(
+		snowy,
+		"Με την ισόθερμη 0 °C τόσο χαμηλά ο υετός πέφτει κυρίως ως χιόνι. Πλημμύρα μπορεί να ακολουθήσει όταν λιώσει ή αν βρέξει πάνω στο χιόνι.",
+	);
 	say(
 		energy >= 1500,
 		"Υπάρχει πολλή ενέργεια, άρα δυνατά ανοδικά ρεύματα που κρατούν μεγάλο χαλάζι στον αέρα.",
@@ -273,6 +384,7 @@ export function estimateStorm(input: Partial<Record<Key, number>>) {
 		type,
 		level,
 		chances,
+		physics,
 		reasons,
 		issues,
 		impossible,

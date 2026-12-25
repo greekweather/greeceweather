@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ToolDisclaimer } from "@/components/tools/ToolDisclaimer";
 import { MapIcon, SnowIcon } from "@/components/tools/ToolIcons";
 
 export const metadata: Metadata = {
@@ -104,6 +105,8 @@ export default function ToolsPage() {
 
 			<section className="section">
 				<div className="container">
+					<ToolDisclaimer kind="general" />
+
 					<nav className="tool-jump" aria-label="Κατηγορίες εργαλείων">
 						{GROUPS.map((group) => (
 							<a className="button secondary" href={`#${group.id}`} key={group.id}>

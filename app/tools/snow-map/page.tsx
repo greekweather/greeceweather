@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SnowMapGreece } from "@/components/tools/SnowMapGreece";
+import { ToolDisclaimer } from "@/components/tools/ToolDisclaimer";
 
 export const metadata: Metadata = {
 	title: "Χάρτης χιονιού στην Ελλάδα · Εργαλεία · GreeceWeather",
@@ -29,6 +30,8 @@ export default function SnowMapPage() {
 			<section className="section">
 				<div className="container">
 					<SnowMapGreece />
+
+					<ToolDisclaimer kind="map" />
 
 					<details className="tool-about">
 						<summary>Πώς υπολογίζεται και πόσο να το εμπιστευτείς</summary>
