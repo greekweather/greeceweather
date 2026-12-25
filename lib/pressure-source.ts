@@ -42,7 +42,7 @@ async function fetchBatch(
 			kind === "zero"
 				? "freezing_level_height,wind_speed_700hPa,wind_direction_700hPa"
 				: kind === "z500"
-					? "geopotential_height_500hPa,wind_speed_500hPa,wind_direction_500hPa"
+					? "geopotential_height_500hPa,wind_speed_500hPa,wind_direction_500hPa,pressure_msl"
 					: kind === "t850"
 						? "temperature_850hPa,wind_speed_850hPa,wind_direction_850hPa,pressure_msl"
 						: "pressure_msl,wind_speed_10m,wind_direction_10m",
@@ -74,7 +74,7 @@ export async function buildPressureData(
 ): Promise<PressureData> {
 	const points = gridPoints();
 	const places: Place[] = [];
-	let model: string | null = kind === "zero" ? null : "ecmwf_ifs025";
+	let model: string | null = kind === "zero" ? "gfs_seamless" : "ecmwf_ifs025";
 
 	for (let i = 0; i < points.length; i += BATCH) {
 		const batch = points.slice(i, i + BATCH);
@@ -126,7 +126,7 @@ export async function buildPressureData(
 	const msl = frame();
 	const u = frame();
 	// on the temperature map, the sea level pressure is kept too, for the highs and lows
-	const p850 = kind === "t850" ? frame() : undefined;
+	const p850 = kind === "t850" || kind === "z500" ? frame() : undefined;
 	const v = frame();
 
 	places.forEach((place, pointIndex) => {
@@ -174,7 +174,10 @@ export async function buildPressureData(
 			const p = pressure?.[hour];
 
 			if (typeof p === "number")
-				msl[f][pointIndex] = Math.round(p * (kind === "zero" ? 0.1 : kind === "z500" ? 1 : 10)); // metres end up as dam (z500) or hundreds (zero)
+				msl[f][pointIndex] = Math.round(
+					(kind === "zero" ? Math.max(0, p) : p) *
+						(kind === "zero" ? 0.1 : kind === "z500" ? 1 : 10),
+				); // metres end up as dam (z500) or hundreds (zero)
 
 			const s = speed?.[hour];
 			const d = direction?.[hour];

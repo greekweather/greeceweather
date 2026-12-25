@@ -393,13 +393,17 @@ export function findCenters(field: Field, radiusDegrees = 7, prominence = 2): Ce
 // ---- colours ---------------------------------------------------------------------------------
 
 const PRESSURE_STOPS: [number, [number, number, number]][] = [
-	[960, [140, 20, 45]],
+	[935, [60, 0, 60]],
+	[950, [95, 5, 60]],
+	[965, [140, 20, 45]],
 	[985, [214, 75, 70]],
 	[1003, [240, 175, 150]],
 	[1013, [236, 236, 236]],
 	[1023, [176, 203, 236]],
 	[1036, [90, 140, 212]],
-	[1055, [28, 66, 170]],
+	[1048, [28, 66, 170]],
+	[1058, [40, 30, 130]],
+	[1068, [30, 5, 75]],
 ];
 
 function ramp(
@@ -451,7 +455,20 @@ export const WIND_STOPS: [number, [number, number, number]][] = [
 	[40, [100, 25, 130]],
 ];
 
-export const windColor = (metresPerSecond: number) => ramp(WIND_STOPS, metresPerSecond);
+// upper-level winds are far stronger than surface ones: a wider scale (m/s)
+export const UPPER_WIND_STOPS: typeof WIND_STOPS = [
+	[0, [120, 170, 215]],
+	[10, [50, 130, 200]],
+	[20, [40, 170, 100]],
+	[30, [215, 190, 0]],
+	[40, [240, 140, 0]],
+	[50, [225, 50, 50]],
+	[65, [170, 30, 140]],
+	[80, [100, 25, 130]],
+];
+
+export const windColor = (metresPerSecond: number, upper = false) =>
+	ramp(upper ? UPPER_WIND_STOPS : WIND_STOPS, metresPerSecond);
 
 export const rgb = (color: [number, number, number], alpha = 1) =>
 	`rgba(${Math.round(color[0])},${Math.round(color[1])},${Math.round(color[2])},${alpha})`;

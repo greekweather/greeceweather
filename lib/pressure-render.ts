@@ -185,8 +185,8 @@ export class PressureScene {
 		const sea = frames.p
 			? upsample(f === 0 ? frames.p[i0] : blend(frames.p[i0], frames.p[i1], f), this.factor)
 			: null;
-		const pressure = this.variable === "t850" ? sea : this.fine;
-		this.centers = pressure ? findCenters(pressure) : [];
+		const pressure = this.variable === "msl" ? this.fine : sea;
+		this.centers = pressure && this.variable !== "zero" ? findCenters(pressure) : [];
 	}
 
 	// the height of the surface at a place, in map units
@@ -279,11 +279,12 @@ export class PressureScene {
 						: this.variable === "z500"
 							? temperatureColor((pressure - 552) * 0.7)
 							: pressureColor(pressure);
+			const shade: [number, number, number] = Number.isNaN(pressure) ? [150, 155, 160] : base;
 			const color = rgb(
 				[
-					Math.min(255, base[0] * factor),
-					Math.min(255, base[1] * factor),
-					Math.min(255, base[2] * factor),
+					Math.min(255, shade[0] * factor),
+					Math.min(255, shade[1] * factor),
+					Math.min(255, shade[2] * factor),
 				],
 				1,
 			);
@@ -423,7 +424,15 @@ export class PressureScene {
 				}
 
 				taken.add(key);
-				labels.push({ x, y, text: String(Math.round(line.level)) });
+				const value = Math.round(line.level);
+				const text =
+					this.variable === "zero"
+						? `${value * 100}m`
+						: this.variable === "t850"
+							? `${value}°C`
+							: String(value);
+
+				labels.push({ x, y, text });
 			}
 		}
 
@@ -450,7 +459,7 @@ export class PressureScene {
 
 		if (!this.fine) return;
 
-		if (this.layers.wind) this.drawWind(ctx, dt);
+		if (this.layers.wind && this.variable !== "zero") this.drawWind(ctx, dt);
 		if (this.layers.centers) this.drawCenters(ctx);
 	}
 
@@ -571,32 +580,33 @@ export class PressureScene {
 			const norm = Math.hypot(dx, dy) || 1;
 			const ux = dx / norm;
 			const uy = dy / norm;
-			const length = Math.min(44, 6 + speed * 0.95) * lengthScale;
+			const upper = this.variable !== "msl";
+			const length = Math.min(30, 9 + speed * (upper ? 0.35 : 0.8)) * lengthScale;
 			const alpha =
 				Math.min(1, Math.min(particle.age, particle.life - particle.age) / 0.35) * 0.95;
 			const tailX = here.x - ux * length * 0.5;
 			const tailY = here.y - uy * length * 0.5;
 			const tipX = here.x + ux * length * 0.5;
 			const tipY = here.y + uy * length * 0.5;
-			const head = length * 0.36;
-			const angle = 2.6;
+			const head = 6 * lengthScale;
+			const baseX = tipX - ux * head;
+			const baseY = tipY - uy * head;
+			const color = rgb(windColor(speed, upper), alpha);
 
-			ctx.strokeStyle = rgb(windColor(speed), alpha);
-			ctx.lineWidth = 1.2 + Math.min(2.2, speed / 14);
+			ctx.strokeStyle = color;
+			ctx.lineWidth = 1.6;
 			ctx.beginPath();
 			ctx.moveTo(tailX, tailY);
-			ctx.lineTo(tipX, tipY);
-			ctx.moveTo(tipX, tipY);
-			ctx.lineTo(
-				tipX + (ux * Math.cos(angle) - uy * Math.sin(angle)) * head,
-				tipY + (ux * Math.sin(angle) + uy * Math.cos(angle)) * head,
-			);
-			ctx.moveTo(tipX, tipY);
-			ctx.lineTo(
-				tipX + (ux * Math.cos(-angle) - uy * Math.sin(-angle)) * head,
-				tipY + (ux * Math.sin(-angle) + uy * Math.cos(-angle)) * head,
-			);
+			ctx.lineTo(baseX, baseY);
 			ctx.stroke();
+
+			ctx.fillStyle = color;
+			ctx.beginPath();
+			ctx.moveTo(tipX, tipY);
+			ctx.lineTo(baseX - uy * head * 0.45, baseY + ux * head * 0.45);
+			ctx.lineTo(baseX + uy * head * 0.45, baseY - ux * head * 0.45);
+			ctx.closePath();
+			ctx.fill();
 		}
 	}
 

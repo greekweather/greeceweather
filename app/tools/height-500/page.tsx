@@ -17,7 +17,7 @@ export default function Height500Page() {
 					<p className="eyebrow">
 						<Link href="/tools">ΕΡΓΑΛΕΙΑ</Link>
 					</p>
-					<h1>Ύψος 500 hPa (3D)</h1>
+					<h1>Ύψος 500 hPa, πίεση και άνεμοι (3D)</h1>
 					<p>
 						Η κυκλοφορία γύρω στα 5.500 m: αυλάκια και κορυφογραμμές που δείχνουν από πού έρχεται ο
 						ψυχρός αέρας.

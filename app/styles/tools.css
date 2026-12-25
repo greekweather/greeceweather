@@ -1103,3 +1103,36 @@
 .tool-card h3 {
 	font-size: 1.35rem;
 }
+
+/* cards of a row share their rows: titles, texts, tags and buttons line up */
+.tool-card {
+	grid-template-columns: minmax(0, 1fr);
+	grid-row: span 5;
+	grid-template-rows: subgrid;
+	row-gap: 12px;
+}
+
+.tool-card-icon {
+	grid-row: auto;
+}
+
+.tool-card .tool-chips {
+	align-self: end;
+	margin: 0;
+}
+
+.tool-card .button {
+	margin: 4px 0 0;
+}
+
+/* fields of a row: labels, inputs and descriptions line up */
+.tool-grid .tool-field {
+	grid-row: span 3;
+	grid-template-rows: subgrid;
+	row-gap: 6px;
+	align-content: start;
+}
+
+.tool-grid .tool-field > span:first-child {
+	align-self: end;
+}

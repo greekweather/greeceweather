@@ -9,6 +9,7 @@ import {
 	rgb,
 	temperatureColor,
 	topoArcs,
+	UPPER_WIND_STOPS,
 	WIND_STOPS,
 } from "@/lib/pressure-grid";
 import { HIGH_COLOR, type Layers, LOW_COLOR, PressureScene } from "@/lib/pressure-render";
@@ -452,22 +453,21 @@ export function PressureMap3D({
 								[
 									["wind", "Άνεμος (βέλη)"],
 									["isobars", t850 ? "Ισόθερμες" : z500 || zero ? "Ισοϋψείς" : "Ισοβαρείς"],
-									[
-										"centers",
-										z500 || zero ? "Υψηλά (H) και χαμηλά (L)" : "Υψηλές (H) και χαμηλές (L)",
-									],
+									["centers", "Υψηλές (H) και χαμηλές (L)"],
 									["borders", "Ακτές και σύνορα"],
 								] as [keyof Layers, string][]
-							).map(([key, label]) => (
-								<label key={key}>
-									<input
-										type="checkbox"
-										checked={layers[key]}
-										onChange={(event) => setLayers({ ...layers, [key]: event.target.checked })}
-									/>
-									<span>{label}</span>
-								</label>
-							))}
+							)
+								.filter(([key]) => !zero || (key !== "wind" && key !== "centers"))
+								.map(([key, label]) => (
+									<label key={key}>
+										<input
+											type="checkbox"
+											checked={layers[key]}
+											onChange={(event) => setLayers({ ...layers, [key]: event.target.checked })}
+										/>
+										<span>{label}</span>
+									</label>
+								))}
 						</fieldset>
 					</div>
 
@@ -477,26 +477,28 @@ export function PressureMap3D({
 								Ένταση ανέμου στα {t850 ? "850 hPa" : z500 ? "500 hPa" : zero ? "700 hPa" : "10 m"}
 							</h3>
 							<ul>
-								{WIND_STOPS.map(([speed, color], index) => {
-									const next = WIND_STOPS[index + 1]?.[0];
+								{(variable === "msl" ? WIND_STOPS : UPPER_WIND_STOPS).map(
+									([speed, color], index, stops) => {
+										const next = stops[index + 1]?.[0];
 
-									return (
-										<li key={speed}>
-											<i style={{ background: rgb(color) }} />
-											<span>
-												{next === undefined ? `${speed}+` : `${speed}–${next}`} m/s
-												<small>
-													{" "}
-													·{" "}
-													{next === undefined
-														? `${Math.round(speed * 3.6)}+`
-														: `${Math.round(speed * 3.6)}–${Math.round(next * 3.6)}`}{" "}
-													km/h
-												</small>
-											</span>
-										</li>
-									);
-								})}
+										return (
+											<li key={speed}>
+												<i style={{ background: rgb(color) }} />
+												<span>
+													{next === undefined ? `${speed}+` : `${speed}–${next}`} m/s
+													<small>
+														{" "}
+														·{" "}
+														{next === undefined
+															? `${Math.round(speed * 3.6)}+`
+															: `${Math.round(speed * 3.6)}–${Math.round(next * 3.6)}`}{" "}
+														km/h
+													</small>
+												</span>
+											</li>
+										);
+									},
+								)}
 							</ul>
 							<p className="tool-muted">
 								Όσο πιο γρήγορα κινείται ένα βέλος και όσο πιο έντονο είναι το χρώμα του, τόσο
@@ -523,7 +525,7 @@ export function PressureMap3D({
 											? [500, 516, 532, 552, 564, 576, 592]
 											: t850
 												? [-25, -15, -5, 0, 8, 18, 28]
-												: [960, 980, 1000, 1013, 1025, 1040, 1055]
+												: [935, 965, 990, 1013, 1035, 1050, 1068]
 									)
 										.map((p) =>
 											rgb(
@@ -538,9 +540,9 @@ export function PressureMap3D({
 								}}
 							/>
 							<div className="pmap-bar-scale">
-								<span>{zero ? "0 m" : t850 ? "−25" : z500 ? 500 : 960}</span>
+								<span>{zero ? "0 m" : t850 ? "−25" : z500 ? 500 : 935}</span>
 								<span>{zero ? "2500 m" : t850 ? 0 : z500 ? 552 : 1013}</span>
-								<span>{zero ? "4800 m" : t850 ? "28 °C" : z500 ? "592 dam" : "1055 hPa"}</span>
+								<span>{zero ? "4800 m" : t850 ? "28 °C" : z500 ? "592 dam" : "1068 hPa"}</span>
 							</div>
 							<p className="tool-muted">
 								{zero
@@ -551,20 +553,22 @@ export function PressureMap3D({
 											? "Οι ψυχρές εισβολές φαίνονται ως μπλε κοιλάδες και οι θερμές ως κόκκινοι λόφοι. Οι αριθμοί στις γραμμές είναι η θερμοκρασία σε °C."
 											: "Οι χαμηλές είναι βαθουλώματα και οι υψηλές λόφοι: όσο χαμηλότερη η πίεση, τόσο βαθύτερο το βαθούλωμα. Οι αριθμοί πάνω στις γραμμές είναι η πίεση σε hPa."}
 							</p>
-							<p className="pmap-marks">
-								<span style={{ color: HIGH_COLOR }}>
-									<b>{"H"}</b> {z500 || zero ? "υψηλά ύψη" : "υψηλή πίεση"}
-								</span>
-								<span style={{ color: LOW_COLOR }}>
-									<b>{"L"}</b> {z500 || zero ? "χαμηλά ύψη" : "χαμηλή πίεση"}
-								</span>
-							</p>
+							{!zero && (
+								<p className="pmap-marks">
+									<span style={{ color: HIGH_COLOR }}>
+										<b>{"H"}</b> {"υψηλή πίεση"}
+									</span>
+									<span style={{ color: LOW_COLOR }}>
+										<b>{"L"}</b> {"χαμηλή πίεση"}
+									</span>
+								</p>
+							)}
 						</div>
 					</div>
 
 					{(lows.length > 0 || highs.length > 0) && (
 						<div className="pmap-summary">
-							<h3>{zero || z500 ? "Υψηλά και χαμηλά" : "Κέντρα πίεσης"} αυτή την ώρα</h3>
+							<h3>Κέντρα πίεσης αυτή την ώρα</h3>
 							<ul>
 								{[...lows, ...highs].map((center) => (
 									<li
@@ -574,7 +578,7 @@ export function PressureMap3D({
 										<b>{center.kind}</b>{" "}
 										{zero
 											? `${Math.round(center.pressure) * 100} m`
-											: `${Math.round(center.pressure)} ${z500 ? "dam" : "hPa"}`}
+											: `${Math.round(center.pressure)} hPa`}
 										<span>
 											{degrees(center.lat, "Β", "Ν")} {degrees(center.lon, "Α", "Δ")}
 										</span>
