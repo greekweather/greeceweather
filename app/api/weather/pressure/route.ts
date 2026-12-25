@@ -19,14 +19,15 @@ type Slot = {
 	kept: { at: number; data: PressureData } | null;
 	loading: Promise<PressureData> | null;
 };
-const slots: Record<"msl" | "t850", Slot> = {
+const slots: Record<"msl" | "t850" | "z500", Slot> = {
 	msl: { kept: null, loading: null },
 	t850: { kept: null, loading: null },
+	z500: { kept: null, loading: null },
 };
 
-async function load(name: "msl" | "t850"): Promise<PressureData> {
+async function load(name: "msl" | "t850" | "z500"): Promise<PressureData> {
 	const slot = slots[name];
-	slot.loading ??= buildPressureData(fetch, Date.now(), 400, name === "t850").finally(() => {
+	slot.loading ??= buildPressureData(fetch, Date.now(), 400, name).finally(() => {
 		slot.loading = null;
 	});
 
@@ -44,7 +45,8 @@ export async function GET(request: Request) {
 		return NextResponse.json({ error: "Too many requests" }, { status: 429 });
 	}
 
-	const name = new URL(request.url).searchParams.get("var") === "t850" ? "t850" : "msl";
+	const asked = new URL(request.url).searchParams.get("var");
+	const name = asked === "t850" || asked === "z500" ? asked : "msl";
 	const { kept } = slots[name];
 
 	try {

@@ -79,11 +79,18 @@ export class PressureScene {
 	layers: Layers = { wind: true, borders: true, isobars: true, centers: true };
 	interval: 2 | 4 = 4;
 	/** what the surface shows: sea level pressure, or the temperature at 850 hPa */
-	variable: "msl" | "t850" = "msl";
+	variable: "msl" | "t850" | "z500" = "msl";
 
 	private heightOf(value: number) {
 		// one degree stands as high as 0.9 hPa
-		return surfaceHeight(this.view, this.variable === "t850" ? 1013.25 + value * 0.9 : value);
+		// 500 hPa heights (dam) are drawn around 552, temperatures around 0
+		const level =
+			this.variable === "t850"
+				? 1013.25 + value * 0.9
+				: this.variable === "z500"
+					? 1013.25 + (value - 552) * 0.9
+					: value;
+		return surfaceHeight(this.view, level);
 	}
 	dark = false;
 	/** the frame, with a fraction between two frames: 0 is the first */
@@ -176,7 +183,7 @@ export class PressureScene {
 		const sea = frames.p
 			? upsample(f === 0 ? frames.p[i0] : blend(frames.p[i0], frames.p[i1], f), this.factor)
 			: null;
-		const pressure = this.variable === "msl" ? this.fine : sea;
+		const pressure = this.variable === "t850" ? sea : this.fine;
 		this.centers = pressure ? findCenters(pressure) : [];
 	}
 
@@ -262,7 +269,12 @@ export class PressureScene {
 			const factor = 0.58 + 0.55 * lit;
 			const pressure =
 				(fine.data[i] + fine.data[i + 1] + fine.data[i + cols] + fine.data[i + cols + 1]) / 4;
-			const base = (this.variable === "t850" ? temperatureColor : pressureColor)(pressure);
+			const base =
+				this.variable === "t850"
+					? temperatureColor(pressure)
+					: this.variable === "z500"
+						? temperatureColor((pressure - 552) * 0.7)
+						: pressureColor(pressure);
 			const color = rgb(
 				[
 					Math.min(255, base[0] * factor),

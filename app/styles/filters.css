@@ -251,8 +251,47 @@
 .search-options {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 0.5rem 1.25rem;
+	align-items: center;
+	gap: 8px;
 	border: 0;
 	padding: 0;
-	margin: 0 0 1rem;
+	margin: 0 0 16px;
+}
+
+.search-options legend {
+	margin-bottom: 8px;
+	font-size: 0.8rem;
+	font-weight: 700;
+	text-transform: uppercase;
+	letter-spacing: 0.06em;
+}
+
+.search-options label {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	padding: 7px 14px;
+	border: 1px solid var(--border);
+	border-radius: 999px;
+	font-size: 0.9rem;
+	cursor: pointer;
+}
+
+.search-options input {
+	accent-color: var(--accent);
+}
+
+.search-options label:has(input:checked) {
+	background: var(--accent);
+	border-color: var(--accent);
+	color: #fff;
+}
+
+.search-options label:has(input:checked) input {
+	accent-color: #fff;
+}
+
+.search-options label:focus-within {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
 }

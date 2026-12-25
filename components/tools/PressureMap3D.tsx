@@ -30,9 +30,10 @@ function positionOf(times: number[], unix: number): number {
 const degrees = (value: number, positive: string, negative: string) =>
 	`${Math.abs(Math.round(value))}°${value >= 0 ? positive : negative}`;
 
-export function PressureMap3D({ variable = "msl" }: { variable?: "msl" | "t850" }) {
+export function PressureMap3D({ variable = "msl" }: { variable?: "msl" | "t850" | "z500" }) {
 	const t850 = variable === "t850";
-	const unit = t850 ? "°C" : "hPa";
+	const z500 = variable === "z500";
+	const unit = t850 ? "°C" : z500 ? "dam" : "hPa";
 	const sceneRef = useRef<PressureScene | null>(null);
 
 	if (!sceneRef.current) sceneRef.current = new PressureScene();
@@ -387,7 +388,7 @@ export function PressureMap3D({ variable = "msl" }: { variable?: "msl" | "t850" 
 
 					<div className="pmap-controls">
 						<fieldset>
-							<legend>{t850 ? "Ισόθερμες" : "Ισοβαρείς"}</legend>
+							<legend>{t850 ? "Ισόθερμες" : z500 ? "Ισοϋψείς" : "Ισοβαρείς"}</legend>
 							<div className="pmap-segment">
 								{([2, 4] as const).map((value) => (
 									<button
@@ -445,8 +446,8 @@ export function PressureMap3D({ variable = "msl" }: { variable?: "msl" | "t850" 
 							{(
 								[
 									["wind", "Άνεμος (βέλη)"],
-									["isobars", t850 ? "Ισόθερμες" : "Ισοβαρείς"],
-									["centers", "Υψηλές (H) και χαμηλές (L)"],
+									["isobars", t850 ? "Ισόθερμες" : z500 ? "Ισοϋψείς" : "Ισοβαρείς"],
+									["centers", z500 ? "Υψηλά (H) και χαμηλά (L)" : "Υψηλές (H) και χαμηλές (L)"],
 									["borders", "Ακτές και σύνορα"],
 								] as [keyof Layers, string][]
 							).map(([key, label]) => (
@@ -464,7 +465,7 @@ export function PressureMap3D({ variable = "msl" }: { variable?: "msl" | "t850" 
 
 					<div className="pmap-legends">
 						<div className="pmap-legend">
-							<h3>Ένταση ανέμου στα {t850 ? "850 hPa" : "10 m"}</h3>
+							<h3>Ένταση ανέμου στα {t850 ? "850 hPa" : z500 ? "500 hPa" : "10 m"}</h3>
 							<ul>
 								{WIND_STOPS.map(([speed, color], index) => {
 									const next = WIND_STOPS[index + 1]?.[0];
@@ -494,34 +495,50 @@ export function PressureMap3D({ variable = "msl" }: { variable?: "msl" | "t850" 
 						</div>
 
 						<div className="pmap-legend">
-							<h3>{t850 ? "Θερμοκρασία στα 850 hPa" : "Πίεση στη στάθμη της θάλασσας"}</h3>
+							<h3>
+								{t850
+									? "Θερμοκρασία στα 850 hPa"
+									: z500
+										? "Ύψος της στάθμης των 500 hPa"
+										: "Πίεση στη στάθμη της θάλασσας"}
+							</h3>
 							<div
 								className="pmap-bar-colors"
 								style={{
-									background: `linear-gradient(90deg, ${(t850
-										? [-25, -15, -5, 0, 8, 18, 28]
-										: [960, 980, 1000, 1013, 1025, 1040, 1055]
+									background: `linear-gradient(90deg, ${(z500
+										? [500, 516, 532, 552, 564, 576, 592]
+										: t850
+											? [-25, -15, -5, 0, 8, 18, 28]
+											: [960, 980, 1000, 1013, 1025, 1040, 1055]
 									)
-										.map((p) => rgb((t850 ? temperatureColor : pressureColor)(p)))
+										.map((p) =>
+											rgb(
+												z500
+													? temperatureColor((p - 552) * 0.7)
+													: (t850 ? temperatureColor : pressureColor)(p),
+											),
+										)
 										.join(",")})`,
 								}}
 							/>
 							<div className="pmap-bar-scale">
-								<span>{t850 ? "−25" : 960}</span>
-								<span>{t850 ? 0 : 1013}</span>
-								<span>{t850 ? "28 °C" : "1055 hPa"}</span>
+								<span>{t850 ? "−25" : z500 ? 500 : 960}</span>
+								<span>{t850 ? 0 : z500 ? 552 : 1013}</span>
+								<span>{t850 ? "28 °C" : z500 ? "592 dam" : "1055 hPa"}</span>
 							</div>
 							<p className="tool-muted">
-								{t850
-									? "Οι ψυχρές εισβολές φαίνονται ως μπλε κοιλάδες και οι θερμές ως κόκκινοι λόφοι. Οι αριθμοί στις γραμμές είναι η θερμοκρασία σε °C."
-									: "Οι χαμηλές είναι βαθουλώματα και οι υψηλές λόφοι: όσο χαμηλότερη η πίεση, τόσο βαθύτερο το βαθούλωμα. Οι αριθμοί πάνω στις γραμμές είναι η πίεση σε hPa."}
+								{z500
+									? "Τα αυλάκια (κοιλάδες του ανάγλυφου) φέρνουν ψυχρό αέρα προς τα νότια, ενώ οι κορυφογραμμές (ράχες) θερμότερο και σταθερότερο καιρό."
+									: t850
+										? "Οι ψυχρές εισβολές φαίνονται ως μπλε κοιλάδες και οι θερμές ως κόκκινοι λόφοι. Οι αριθμοί στις γραμμές είναι η θερμοκρασία σε °C."
+										: "Οι χαμηλές είναι βαθουλώματα και οι υψηλές λόφοι: όσο χαμηλότερη η πίεση, τόσο βαθύτερο το βαθούλωμα. Οι αριθμοί πάνω στις γραμμές είναι η πίεση σε hPa."}
 							</p>
 							<p className="pmap-marks">
 								<span style={{ color: HIGH_COLOR }}>
-									<b>{"H"}</b> {"υψηλή πίεση"}
+									<b>{"H"}</b> {z500 ? "υψηλά ύψη" : "υψηλή πίεση"}
 								</span>
 								<span style={{ color: LOW_COLOR }}>
-									<b>{"L"}</b> {"χαμηλή πίεση"}
+									<b>{"L"}</b> {z500 ? "χαμηλά ύψη" : "χαμηλή πίεση"}
 								</span>
 							</p>
 						</div>
@@ -536,7 +553,7 @@ export function PressureMap3D({ variable = "msl" }: { variable?: "msl" | "t850" 
 										key={`${center.kind}-${center.lat}-${center.lon}`}
 										style={{ color: center.kind === "H" ? HIGH_COLOR : LOW_COLOR }}
 									>
-										<b>{center.kind}</b> {Math.round(center.pressure)} hPa
+										<b>{center.kind}</b> {Math.round(center.pressure)} {z500 ? "dam" : "hPa"}
 										<span>
 											{degrees(center.lat, "Β", "Ν")} {degrees(center.lon, "Α", "Δ")}
 										</span>
