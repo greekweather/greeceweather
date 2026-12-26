@@ -19,6 +19,13 @@ export type PressureData = {
 	dust?: number[][];
 	pm10?: number[][];
 	pm25?: number[][];
+	/** gusts, m/s * 10 */
+	g?: number[][];
+	/** waves: height (m * 10), direction of travel (unit vector * 10) and land mask (10: land) */
+	wave?: number[][];
+	waveU?: number[][];
+	waveV?: number[][];
+	land?: number[];
 	r3?: number[][];
 	s3?: number[][];
 	r6?: number[][];
@@ -513,6 +520,65 @@ export function airColor(value: number, kind: Particles): [number, number, numbe
 	let band = -1;
 	while (band + 1 < AIR_COLORS.length && value >= AIR_LEVELS[kind][band + 1]) band += 1;
 	return band < 0 ? DRY_COLOR : AIR_COLORS[band];
+}
+
+export type Scale = {
+	levels: number[];
+	colors: [number, number, number][];
+	unit: string;
+	title: string;
+};
+export const SCALES: Record<"gust" | "jet" | "waves", Scale> = {
+	gust: {
+		title: "Ριπές ανέμου",
+		unit: "km/h",
+		levels: [30, 50, 65, 80, 90, 105, 120, 150],
+		colors: [
+			[170, 215, 245],
+			[70, 165, 225],
+			[50, 170, 90],
+			[245, 215, 45],
+			[240, 145, 30],
+			[215, 45, 40],
+			[150, 20, 120],
+			[70, 10, 70],
+		],
+	},
+	jet: {
+		title: "Άνεμος στα 250 hPa",
+		unit: "km/h",
+		levels: [90, 130, 170, 210, 250, 290, 330],
+		colors: [
+			[180, 220, 245],
+			[90, 170, 235],
+			[40, 165, 80],
+			[245, 210, 40],
+			[240, 130, 30],
+			[215, 40, 40],
+			[130, 20, 130],
+		],
+	},
+	waves: {
+		title: "Ύψος κύματος",
+		unit: "m",
+		levels: [0, 0.5, 1, 1.5, 2.5, 4, 6, 9],
+		colors: [
+			[205, 235, 250],
+			[140, 205, 240],
+			[60, 160, 220],
+			[40, 170, 110],
+			[245, 210, 40],
+			[240, 130, 30],
+			[215, 40, 40],
+			[110, 20, 110],
+		],
+	},
+};
+export const LAND_COLOR: [number, number, number] = [196, 190, 172];
+export function scaleColor(value: number, scale: Scale): [number, number, number] {
+	let band = -1;
+	while (band + 1 < scale.levels.length && value >= scale.levels[band + 1]) band += 1;
+	return band < 0 ? DRY_COLOR : scale.colors[band];
 }
 
 /** The wind scale of the map, and of its legend: speed in m/s, colour. */

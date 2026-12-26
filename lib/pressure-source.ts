@@ -8,6 +8,9 @@ import type { PressureData } from "@/lib/pressure-grid";
 // is run four times a day, so the answer is kept for three hours.
 
 export const GRID = { lat0: 24, lat1: 72, lon0: -30, lon1: 60, step: 3 } as const;
+// the Aegean needs a far finer grid than Europe
+export const AEGEAN = { lat0: 34, lat1: 42, lon0: 19, lon1: 30, step: 0.5 } as const;
+type Grid = { lat0: number; lat1: number; lon0: number; lon1: number; step: number };
 const BATCH = 120; // points per request: a longer address would be too long
 const FRAMES = 17; // every 3 hours, for 48 hours
 const MISSING = -32768;
@@ -15,11 +18,11 @@ const MISSING = -32768;
 type Hourly = Record<string, number[] | undefined>;
 type Place = { hourly?: Hourly };
 
-export const gridPoints = () => {
+export const gridPoints = (grid: Grid = GRID) => {
 	const points: { lat: number; lon: number }[] = [];
 
-	for (let lat = GRID.lat0; lat <= GRID.lat1; lat += GRID.step) {
-		for (let lon = GRID.lon0; lon <= GRID.lon1; lon += GRID.step) points.push({ lat, lon });
+	for (let lat = grid.lat0; lat <= grid.lat1; lat += grid.step) {
+		for (let lon = grid.lon0; lon <= grid.lon1; lon += grid.step) points.push({ lat, lon });
 	}
 
 	return points;
@@ -33,7 +36,7 @@ async function fetchBatch(
 	batch: { lat: number; lon: number }[],
 	fetcher: typeof fetch,
 	model: string | null,
-	kind: "msl" | "t850" | "z500" | "zero" | "rain" | "dust",
+	kind: "msl" | "t850" | "z500" | "zero" | "rain" | "dust" | "gust" | "jet" | "waves",
 ): Promise<Place[]> {
 	const params = new URLSearchParams({
 		latitude: batch.map((point) => point.lat).join(","),
@@ -63,6 +66,14 @@ async function fetchBatch(
 	if (kind === "dust")
 		params.set("hourly", "pressure_msl,wind_speed_850hPa,wind_direction_850hPa");
 
+	if (kind === "gust")
+		params.set("hourly", "pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m");
+	if (kind === "jet")
+		params.set(
+			"hourly",
+			"geopotential_height_250hPa,wind_speed_250hPa,wind_direction_250hPa,pressure_msl",
+		);
+
 	const response = await fetcher(`https://api.open-meteo.com/v1/forecast?${params}`, {
 		next: { revalidate: 10_800 },
 	} as RequestInit);
@@ -79,9 +90,10 @@ export async function buildPressureData(
 	fetcher: typeof fetch = fetch,
 	now = Date.now(),
 	pauseMs = 400,
-	kind: "msl" | "t850" | "z500" | "zero" | "rain" | "dust" = "msl",
+	kind: "msl" | "t850" | "z500" | "zero" | "rain" | "dust" | "gust" | "jet" | "waves" = "msl",
 ): Promise<PressureData> {
-	const points = gridPoints();
+	const grid: Grid = kind === "waves" ? AEGEAN : GRID;
+	const points = gridPoints(grid);
 	const places: Place[] = [];
 	let model: string | null = kind === "zero" ? "gfs_seamless" : "ecmwf_ifs025";
 
@@ -129,14 +141,15 @@ export async function buildPressureData(
 
 	for (let k = 0; k < FRAMES && start + 3 * k < times.length; k += 1) indexes.push(start + 3 * k);
 
-	const rows = Math.round((GRID.lat1 - GRID.lat0) / GRID.step) + 1;
-	const cols = Math.round((GRID.lon1 - GRID.lon0) / GRID.step) + 1;
+	const rows = Math.round((grid.lat1 - grid.lat0) / grid.step) + 1;
+	const cols = Math.round((grid.lon1 - grid.lon0) / grid.step) + 1;
 	const frame = () => indexes.map(() => new Array<number>(rows * cols).fill(MISSING));
 	const msl = frame();
 	const u = frame();
 	// on the temperature map, the sea level pressure is kept too, for the highs and lows
-	const p850 = kind === "t850" || kind === "z500" ? frame() : undefined;
+	const p850 = kind === "t850" || kind === "z500" || kind === "jet" ? frame() : undefined;
 	const v = frame();
+	const gust = kind === "gust" ? frame() : undefined;
 	const sums =
 		kind === "rain" ? { r3: frame(), s3: frame(), r6: frame(), s6: frame() } : undefined;
 
@@ -147,33 +160,39 @@ export async function buildPressureData(
 
 		const pressure = pick(
 			hourly,
-			kind === "zero"
-				? "freezing_level_height"
-				: kind === "z500"
-					? "geopotential_height_500hPa"
-					: kind === "t850"
-						? "temperature_850hPa"
-						: "pressure_msl",
+			kind === "jet"
+				? "geopotential_height_250hPa"
+				: kind === "zero"
+					? "freezing_level_height"
+					: kind === "z500"
+						? "geopotential_height_500hPa"
+						: kind === "t850"
+							? "temperature_850hPa"
+							: "pressure_msl",
 		);
 		const speed = pick(
 			hourly,
 			kind === "zero"
 				? "wind_speed_700hPa"
-				: kind === "z500"
-					? "wind_speed_500hPa"
-					: kind === "t850" || kind === "dust"
-						? "wind_speed_850hPa"
-						: "wind_speed_10m",
+				: kind === "jet"
+					? "wind_speed_250hPa"
+					: kind === "z500"
+						? "wind_speed_500hPa"
+						: kind === "t850" || kind === "dust"
+							? "wind_speed_850hPa"
+							: "wind_speed_10m",
 		);
 		const direction = pick(
 			hourly,
 			kind === "zero"
 				? "wind_direction_700hPa"
-				: kind === "z500"
-					? "wind_direction_500hPa"
-					: kind === "t850" || kind === "dust"
-						? "wind_direction_850hPa"
-						: "wind_direction_10m",
+				: kind === "jet"
+					? "wind_direction_250hPa"
+					: kind === "z500"
+						? "wind_direction_500hPa"
+						: kind === "t850" || kind === "dust"
+							? "wind_direction_850hPa"
+							: "wind_direction_10m",
 		);
 
 		const sea = pick(hourly, "pressure_msl");
@@ -181,7 +200,11 @@ export async function buildPressureData(
 		const wet = pick(hourly, "precipitation");
 		const white = pick(hourly, "snowfall");
 
+		const gusts = pick(hourly, "wind_gusts_10m");
+
 		indexes.forEach((hour, f) => {
+			if (gust && typeof gusts?.[hour] === "number")
+				gust[f][pointIndex] = Math.round(gusts[hour] * 10);
 			if (sums && wet) {
 				for (const span of [3, 6] as const) {
 					let rain = 0;
@@ -204,7 +227,7 @@ export async function buildPressureData(
 			if (typeof p === "number")
 				msl[f][pointIndex] = Math.round(
 					(kind === "zero" ? Math.max(0, p) : p) *
-						(kind === "zero" ? 0.1 : kind === "z500" ? 1 : 10),
+						(kind === "zero" ? 0.1 : kind === "z500" || kind === "jet" ? 1 : 10),
 				); // metres end up as dam (z500) or hundreds (zero)
 
 			const s = speed?.[hour];
@@ -228,18 +251,29 @@ export async function buildPressureData(
 				)
 			: undefined;
 
+	const sea =
+		kind === "waves"
+			? await fetchSea(
+					points,
+					indexes.map((hour) => Number(times[hour])),
+					fetcher,
+				)
+			: undefined;
+
 	return {
 		updated: new Date(now).toISOString(),
 		model: model ?? "best_match",
-		lat0: GRID.lat0,
-		lon0: GRID.lon0,
-		step: GRID.step,
+		lat0: grid.lat0,
+		lon0: grid.lon0,
+		step: grid.step,
 		rows,
 		cols,
 		times: indexes.map((hour) => times[hour]),
 		msl,
 		p: p850,
 		...sums,
+		g: gust,
+		...sea,
 		...air,
 		u,
 		v,
@@ -297,4 +331,71 @@ async function fetchAir(
 	}
 
 	return air;
+}
+
+// wave height and direction (Open-Meteo marine). The height over land is filled from the
+// nearest sea for smooth blending, and a land mask says where not to paint it.
+async function fetchSea(
+	points: { lat: number; lon: number }[],
+	times: number[],
+	fetcher: typeof fetch,
+) {
+	const frames = () => times.map(() => new Array<number>(points.length).fill(0));
+	const sea = { wave: frames(), waveU: frames(), waveV: frames(), land: points.map(() => 10) };
+
+	for (let start = 0; start < points.length; start += BATCH) {
+		const batch = points.slice(start, start + BATCH);
+		const params = new URLSearchParams({
+			latitude: batch.map((point) => point.lat).join(","),
+			longitude: batch.map((point) => point.lon).join(","),
+			hourly: "wave_height,wave_direction",
+			timeformat: "unixtime",
+			timezone: "GMT",
+			forecast_days: "5",
+			cell_selection: "nearest",
+		});
+		const response = await fetcher(`https://marine-api.open-meteo.com/v1/marine?${params}`);
+
+		if (!response.ok) throw new Error(`Open-Meteo marine answered ${response.status}`);
+
+		const body = await response.json();
+		const places = (Array.isArray(body) ? body : [body]) as {
+			hourly: Record<string, (number | null)[]>;
+		}[];
+
+		places.forEach((place, offset) => {
+			const index = new Map(place.hourly.time.map((time, i) => [Number(time), i]));
+
+			times.forEach((time, f) => {
+				const i = index.get(time) ?? -1;
+				const height = place.hourly.wave_height?.[i];
+				const from = place.hourly.wave_direction?.[i];
+				if (typeof height !== "number") return;
+				sea.land[start + offset] = 0;
+				sea.wave[f][start + offset] = Math.round(height * 10);
+				// where the waves travel to
+				if (typeof from === "number") {
+					sea.waveU[f][start + offset] = Math.round(-Math.sin((from * Math.PI) / 180) * 10);
+					sea.waveV[f][start + offset] = Math.round(-Math.cos((from * Math.PI) / 180) * 10);
+				}
+			});
+		});
+	}
+
+	const cols = Math.round((AEGEAN.lon1 - AEGEAN.lon0) / AEGEAN.step) + 1;
+	for (const frame of sea.wave) {
+		const known = sea.land.map((land) => land === 0);
+		for (let pass = 0; pass < 6; pass += 1) {
+			const before = [...known];
+			frame.forEach((_, i) => {
+				if (before[i]) return;
+				const near = [i - 1, i + 1, i - cols, i + cols].filter((n) => before[n]);
+				if (!near.length) return;
+				frame[i] = Math.round(near.reduce((sum, n) => sum + frame[n], 0) / near.length);
+				known[i] = true;
+			});
+		}
+	}
+
+	return sea;
 }

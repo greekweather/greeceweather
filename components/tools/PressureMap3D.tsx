@@ -12,6 +12,7 @@ import {
 	RAIN_COLORS,
 	RAIN_LEVELS,
 	rgb,
+	SCALES,
 	SNOW_COLORS,
 	SNOW_LEVELS,
 	temperatureColor,
@@ -41,13 +42,15 @@ const degrees = (value: number, positive: string, negative: string) =>
 export function PressureMap3D({
 	variable = "msl",
 }: {
-	variable?: "msl" | "t850" | "z500" | "zero" | "rain" | "dust";
+	variable?: "msl" | "t850" | "z500" | "zero" | "rain" | "dust" | "gust" | "jet" | "waves";
 }) {
 	const t850 = variable === "t850";
 	const z500 = variable === "z500";
 	const zero = variable === "zero";
 	const rain = variable === "rain";
 	const dust = variable === "dust";
+	const own =
+		variable === "gust" || variable === "jet" || variable === "waves" ? SCALES[variable] : null;
 	const [particles, setParticles] = useState<Particles>("dust");
 	const [hours, setHours] = useState<3 | 6>(3);
 	const unit = t850 ? "°C" : z500 ? "dam" : zero ? "×100 m" : "hPa";
@@ -94,6 +97,10 @@ export function PressureMap3D({
 				const keep = first ? null : scene.time;
 
 				scene.variable = variable;
+				if (first && variable === "waves") {
+					scene.layers.isobars = false;
+					scene.reset("3d");
+				}
 				scene.setData(next);
 				scene.t = positionOf(next.times, keep ?? Date.now() / 1000);
 				loadedAt.current = Date.now();
@@ -132,7 +139,7 @@ export function PressureMap3D({
 	useEffect(() => {
 		let cancelled = false;
 
-		fetch("/api/weather/borders")
+		fetch(variable === "waves" ? "/api/weather/borders?detail=50" : "/api/weather/borders")
 			.then((response) => (response.ok ? response.json() : null))
 			.then((topo) => {
 				if (cancelled || !topo?.arcs) return;
@@ -145,7 +152,7 @@ export function PressureMap3D({
 		return () => {
 			cancelled = true;
 		};
-	}, [scene, redraw]);
+	}, [scene, redraw, variable]);
 
 	// ---- size, theme, drawing --------------------------------------------------------------
 	useEffect(() => {
@@ -492,6 +499,9 @@ export function PressureMap3D({
 								] as [keyof Layers, string][]
 							)
 								.filter(([key]) => !zero || (key !== "wind" && key !== "centers"))
+								.filter(
+									([key]) => variable !== "waves" || (key !== "isobars" && key !== "centers"),
+								)
 								.map(([key, label]) => (
 									<label key={key}>
 										<input
@@ -552,6 +562,25 @@ export function PressureMap3D({
 					)}
 
 					<div className="pmap-legends">
+						{own && (
+							<div className="pmap-legend">
+								<h3>
+									{own.title} ({own.unit})
+								</h3>
+								<ul>
+									{own.levels.map((level, i) => (
+										<li key={level}>
+											<i style={{ background: rgb(own.colors[i]) }} />
+											<span>
+												{i === own.levels.length - 1
+													? `${level}+`
+													: `${level}–${own.levels[i + 1]}`}
+											</span>
+										</li>
+									))}
+								</ul>
+							</div>
+						)}
 						{dust && (
 							<div className="pmap-legend">
 								<h3>
@@ -607,31 +636,34 @@ export function PressureMap3D({
 											? "700 hPa"
 											: dust
 												? "850 hPa"
-												: "10 m"}
+												: variable === "jet"
+													? "250 hPa"
+													: "10 m"}
 							</h3>
 							<ul>
-								{(variable === "msl" || rain ? WIND_STOPS : UPPER_WIND_STOPS).map(
-									([speed, color], index, stops) => {
-										const next = stops[index + 1]?.[0];
+								{(variable === "msl" || rain || variable === "gust" || variable === "waves"
+									? WIND_STOPS
+									: UPPER_WIND_STOPS
+								).map(([speed, color], index, stops) => {
+									const next = stops[index + 1]?.[0];
 
-										return (
-											<li key={speed}>
-												<i style={{ background: rgb(color) }} />
-												<span>
-													{next === undefined ? `${speed}+` : `${speed}–${next}`} m/s
-													<small>
-														{" "}
-														·{" "}
-														{next === undefined
-															? `${Math.round(speed * 3.6)}+`
-															: `${Math.round(speed * 3.6)}–${Math.round(next * 3.6)}`}{" "}
-														km/h
-													</small>
-												</span>
-											</li>
-										);
-									},
-								)}
+									return (
+										<li key={speed}>
+											<i style={{ background: rgb(color) }} />
+											<span>
+												{next === undefined ? `${speed}+` : `${speed}–${next}`} m/s
+												<small>
+													{" "}
+													·{" "}
+													{next === undefined
+														? `${Math.round(speed * 3.6)}+`
+														: `${Math.round(speed * 3.6)}–${Math.round(next * 3.6)}`}{" "}
+													km/h
+												</small>
+											</span>
+										</li>
+									);
+								})}
 							</ul>
 							<p className="tool-muted">
 								Όσο πιο γρήγορα κινείται ένα βέλος και όσο πιο έντονο είναι το χρώμα του, τόσο
@@ -639,7 +671,7 @@ export function PressureMap3D({
 							</p>
 						</div>
 
-						{!rain && !dust && (
+						{!rain && !dust && !own && (
 							<div className="pmap-legend">
 								<h3>
 									{t850

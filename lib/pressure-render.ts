@@ -5,6 +5,7 @@ import {
 	type Field,
 	findCenters,
 	isobars,
+	LAND_COLOR,
 	type Particles,
 	type Polyline,
 	type PressureData,
@@ -12,7 +13,9 @@ import {
 	project,
 	rainColor,
 	rgb,
+	SCALES,
 	sample,
+	scaleColor,
 	surfaceHeight,
 	temperatureColor,
 	toField,
@@ -82,7 +85,7 @@ export class PressureScene {
 	layers: Layers = { wind: true, borders: true, isobars: true, centers: true };
 	interval: 2 | 4 = 4;
 	/** what the surface shows: sea level pressure, or the temperature at 850 hPa */
-	variable: "msl" | "t850" | "z500" | "zero" | "rain" | "dust" = "msl";
+	variable: "msl" | "t850" | "z500" | "zero" | "rain" | "dust" | "gust" | "jet" | "waves" = "msl";
 
 	/** hours of the precipitation sum */
 	hours: 3 | 6 = 3;
@@ -91,21 +94,82 @@ export class PressureScene {
 	pollutant: Particles = "dust";
 	private air: Field | null = null;
 	private airFrames: Record<Particles, Field[]> | null = null;
+	private extra: Field | null = null;
+	private land: Field | null = null;
+	private waveU: Field | null = null;
+	private waveV: Field | null = null;
+	private sea: { g?: Field[]; wave?: Field[]; waveU?: Field[]; waveV?: Field[] } = {};
 	private rain: Field | null = null;
 	private snow: Field | null = null;
 	private rainFrames: Record<"r3" | "s3" | "r6" | "s6", Field[]> | null = null;
 
+	// gusts, jet and waves colour the surface by their own quantity
+	private painted(i: number): [number, number, number] | null {
+		if (this.variable === "gust" && this.extra)
+			return scaleColor(this.extra.data[i] * 3.6, SCALES.gust);
+		if (this.variable === "jet" && this.u && this.v && this.fine) {
+			const cols = this.fine.cols;
+			const lat = this.fine.lat0 + Math.floor(i / cols) * this.fine.step;
+			const lon = this.fine.lon0 + (i % cols) * this.fine.step;
+			return scaleColor(
+				Math.hypot(sample(this.u, lat, lon), sample(this.v, lat, lon)) * 3.6,
+				SCALES.jet,
+			);
+		}
+		if (this.variable === "waves" && this.extra && this.land) {
+			const cols = this.extra.cols;
+			const lat = this.extra.lat0 + Math.floor(i / cols) * this.extra.step;
+			const lon = this.extra.lon0 + (i % cols) * this.extra.step;
+			return sample(this.land, lat, lon) > 0.5
+				? LAND_COLOR
+				: scaleColor(this.extra.data[i], SCALES.waves);
+		}
+		return null;
+	}
+
+	// which way the waves travel: still white chevrons on the sea
+	private drawWaves(ctx: Ctx) {
+		if (!this.waveU || !this.waveV || !this.land) return;
+		ctx.save();
+		ctx.lineWidth = 2;
+		ctx.lineCap = "round";
+		ctx.strokeStyle = "rgba(10, 25, 45, 0.8)";
+		for (let lat = 34.5; lat < 41.6; lat += 0.6) {
+			for (let lon = 19.5; lon < 29.6; lon += 0.75) {
+				const u = sample(this.waveU, lat, lon);
+				const v = sample(this.waveV, lat, lon);
+				const size = Math.hypot(u, v);
+				if (size < 0.3 || sample(this.land, lat, lon) > 0.3) continue;
+				const z = this.heightOf(0);
+				const a = project(this.view, lat, lon, z);
+				const b = project(this.view, lat + (v / size) * 0.1, lon + (u / size) * 0.1, z);
+				const d = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+				const x = (b.x - a.x) / d;
+				const y = (b.y - a.y) / d;
+				ctx.beginPath();
+				ctx.moveTo(a.x - x * 4 - y * 5, a.y - y * 4 + x * 5);
+				ctx.lineTo(a.x + x * 4, a.y + y * 4);
+				ctx.lineTo(a.x - x * 4 + y * 5, a.y - y * 4 - x * 5);
+				ctx.stroke();
+			}
+		}
+		ctx.restore();
+	}
+
 	private heightOf(value: number) {
 		// one degree stands as high as 0.9 hPa
 		// 500 hPa heights (dam) are drawn around 552, temperatures around 0
+		if (this.variable === "waves") return surfaceHeight(this.view, 1013.25); // the sea stays flat
 		const level =
-			this.variable === "zero"
-				? 1013.25 + (value - 25) * 1.2
-				: this.variable === "t850"
-					? 1013.25 + value * 0.9
-					: this.variable === "z500"
-						? 1013.25 + (value - 552) * 0.9
-						: value;
+			this.variable === "jet"
+				? 1013.25 + (value - 1040) * 0.6
+				: this.variable === "zero"
+					? 1013.25 + (value - 25) * 1.2
+					: this.variable === "t850"
+						? 1013.25 + value * 0.9
+						: this.variable === "z500"
+							? 1013.25 + (value - 552) * 0.9
+							: value;
 		return surfaceHeight(this.view, level);
 	}
 	dark = false;
@@ -143,6 +207,14 @@ export class PressureScene {
 						pm25: data.pm25.map((values: number[]) => toField(data, values)),
 					}
 				: null;
+		const fields = (list?: number[][]) => list?.map((values: number[]) => toField(data, values));
+		this.sea = {
+			g: fields(data.g),
+			wave: fields(data.wave),
+			waveU: fields(data.waveU),
+			waveV: fields(data.waveV),
+		};
+		this.land = data.land ? upsample(toField(data, data.land), 4) : null;
 		this.rainFrames =
 			data.r3 && data.s3 && data.r6 && data.s6
 				? {
@@ -216,6 +288,10 @@ export class PressureScene {
 			upsample(f === 0 ? list[i0] : blend(list[i0], list[i1], f), detail);
 		this.rain = this.rainFrames ? at(this.rainFrames[`r${this.hours}`]) : null;
 		this.air = this.airFrames ? at(this.airFrames[this.pollutant]) : null;
+		const main = this.sea.g ?? this.sea.wave;
+		this.extra = main ? at(main) : null;
+		this.waveU = this.sea.waveU ? at(this.sea.waveU) : null;
+		this.waveV = this.sea.waveV ? at(this.sea.waveV) : null;
 		this.snow = this.rainFrames ? at(this.rainFrames[`s${this.hours}`]) : null;
 		this.lines = this.layers.isobars ? isobars(this.fine, this.interval) : [];
 		// highs and lows are always of pressure, also on the temperature map
@@ -223,10 +299,16 @@ export class PressureScene {
 			? upsample(f === 0 ? frames.p[i0] : blend(frames.p[i0], frames.p[i1], f), detail)
 			: null;
 		const pressure =
-			this.variable === "msl" || this.variable === "rain" || this.variable === "dust"
+			this.variable === "msl" ||
+			this.variable === "rain" ||
+			this.variable === "dust" ||
+			this.variable === "gust"
 				? this.fine
 				: sea;
-		this.centers = pressure && this.variable !== "zero" ? findCenters(pressure) : [];
+		this.centers =
+			pressure && this.variable !== "zero" && this.variable !== "waves"
+				? findCenters(pressure)
+				: [];
 	}
 
 	// the height of the surface at a place, in map units
@@ -318,6 +400,7 @@ export class PressureScene {
 			const hazy =
 				this.variable === "dust" && this.air ? airColor(this.air.data[i], this.pollutant) : null;
 			const base =
+				this.painted(i) ??
 				hazy ??
 				wet ??
 				(this.variable === "t850"
@@ -352,6 +435,7 @@ export class PressureScene {
 		this.drawGraticule(ctx, palette);
 
 		if (this.layers.borders) this.drawBorders(ctx, palette);
+		if (this.variable === "waves") this.drawWaves(ctx);
 
 		if (this.layers.isobars) this.drawIsobars(ctx, palette);
 	}
@@ -559,8 +643,9 @@ export class PressureScene {
 	}
 
 	private spawn(particle: Particle) {
-		particle.lat = 28 + Math.random() * 42;
-		particle.lon = -28 + Math.random() * 86;
+		const aegean = this.variable === "waves";
+		particle.lat = aegean ? 34.2 + Math.random() * 7.6 : 28 + Math.random() * 42;
+		particle.lon = aegean ? 19.2 + Math.random() * 10.6 : -28 + Math.random() * 86;
 		particle.age = 0;
 		particle.life = 1.8 + Math.random() * 2.2;
 	}
@@ -585,7 +670,8 @@ export class PressureScene {
 
 		this.particles.length = wanted;
 
-		const lengthScale = Math.min(1.7, Math.max(0.75, this.view.zoom / 9));
+		const lengthScale =
+			this.variable === "waves" ? 1 : Math.min(1.7, Math.max(0.75, this.view.zoom / 9));
 
 		ctx.lineCap = "round";
 		ctx.lineJoin = "round";
@@ -596,8 +682,9 @@ export class PressureScene {
 			const speed = Math.hypot(uu, vv);
 			const cosLat = Math.max(0.2, Math.cos((particle.lat * Math.PI) / 180));
 
-			particle.lon += (uu * TIME_SCALE * dt) / (111_320 * cosLat);
-			particle.lat += (vv * TIME_SCALE * dt) / 111_320;
+			particle.lon +=
+				(uu * TIME_SCALE * (this.variable === "waves" ? 0.15 : 1) * dt) / (111_320 * cosLat);
+			particle.lat += (vv * TIME_SCALE * (this.variable === "waves" ? 0.15 : 1) * dt) / 111_320;
 			particle.age += dt;
 
 			if (
@@ -628,7 +715,7 @@ export class PressureScene {
 			const norm = Math.hypot(dx, dy) || 1;
 			const ux = dx / norm;
 			const uy = dy / norm;
-			const upper = this.variable !== "msl" && this.variable !== "rain";
+			const upper = !["msl", "rain", "gust", "waves"].includes(this.variable);
 			const length = Math.min(30, 9 + speed * (upper ? 0.35 : 0.8)) * lengthScale;
 			const alpha =
 				Math.min(1, Math.min(particle.age, particle.life - particle.age) / 0.35) * 0.95;
@@ -669,7 +756,10 @@ export class PressureScene {
 	}
 
 	zoomBy(factor: number) {
-		this.view = { ...this.view, zoom: Math.min(30, Math.max(3.5, this.view.zoom * factor)) };
+		this.view = {
+			...this.view,
+			zoom: Math.min(this.variable === "waves" ? 250 : 30, Math.max(3.5, this.view.zoom * factor)),
+		};
 	}
 
 	setHeight(exaggeration: number) {
@@ -682,6 +772,9 @@ export class PressureScene {
 			yaw: 0,
 			elevation: preset === "flat" ? Math.PI / 2 : 0.96,
 			zoom: Math.min(16, Math.max(5, this.view.width / 70)),
+			...(this.variable === "waves"
+				? { centerLat: 38.2, centerLon: 24.6, zoom: this.view.width / 11 }
+				: {}),
 		};
 	}
 }
