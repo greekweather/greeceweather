@@ -48,7 +48,23 @@ export default async function HomePage() {
 			>
 				<div className="container hero-inner">
 					<p className="eyebrow">ΜΕΤΕΩΡΟΛΟΓΙΑ · ΕΛΛΑΔΑ</p>
-					<h1>Ο καιρός, χωρίς υπερβολές. Με βάση την επιστήμη.</h1>
+					<h1>
+						Ο καιρός, χωρίς υπερβολές και{" "}
+						<a
+							href="https://www.lexilogia.gr/threads/%CE%B5%CE%BD%CF%84%CF%85%CF%80%CF%89%CF%83%CE%B9%CE%BF%CE%B8%CE%B7%CF%81%CE%AF%CE%B1-%CE%BA%CE%B1%CE%B9-%CE%B5%CE%BD%CF%84%CF%85%CF%80%CF%89%CF%83%CE%B9%CE%BF%CE%B8%CE%B7%CF%81%CE%B9%CE%BA%CF%8C%CF%82.17172/"
+							target="_blank"
+							rel="noopener noreferrer"
+							title="Τι σημαίνει εντυπωσιοθηρία"
+							style={{
+								color: "inherit",
+								textDecoration: "underline dotted",
+								textUnderlineOffset: "0.18em",
+							}}
+						>
+							εντυπωσιοθηρία
+						</a>
+						.
+					</h1>
 					<p className="hero-copy">
 						Προγνώσεις, αναλύσεις και μετεωρολογικά άρθρα που βασίζονται στα διαθέσιμα επιστημονικά
 						δεδομένα. Με ψυχραιμία, σαφήνεια και χωρίς κινδυνολογία.

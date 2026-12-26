@@ -2,10 +2,12 @@ import {
 	airColor,
 	blend,
 	type Center,
+	DRY_COLOR,
 	type Field,
 	findCenters,
 	isobars,
 	LAND_COLOR,
+	levelOf,
 	type Particles,
 	type Polyline,
 	type PressureData,
@@ -85,7 +87,20 @@ export class PressureScene {
 	layers: Layers = { wind: true, borders: true, isobars: true, centers: true };
 	interval: 2 | 4 = 4;
 	/** what the surface shows: sea level pressure, or the temperature at 850 hPa */
-	variable: "msl" | "t850" | "z500" | "zero" | "rain" | "dust" | "gust" | "jet" | "waves" = "msl";
+	variable:
+		| "msl"
+		| "t850"
+		| "z500"
+		| "zero"
+		| "rain"
+		| "dust"
+		| "gust"
+		| "jet"
+		| "waves"
+		| "sfc"
+		| "l850"
+		| "l500"
+		| "l250" = "msl";
 
 	/** hours of the precipitation sum */
 	hours: 3 | 6 = 3;
@@ -94,10 +109,13 @@ export class PressureScene {
 	pollutant: Particles = "dust";
 	private air: Field | null = null;
 	private airFrames: Record<Particles, Field[]> | null = null;
+	show = { temp: true, wind: true, pressure: true };
+	private warmth: Field | null = null;
 	private extra: Field | null = null;
 	private land: Field | null = null;
 	private waveU: Field | null = null;
 	private waveV: Field | null = null;
+	private temps?: Field[];
 	private sea: { g?: Field[]; wave?: Field[]; waveU?: Field[]; waveV?: Field[] } = {};
 	private rain: Field | null = null;
 	private snow: Field | null = null;
@@ -160,6 +178,12 @@ export class PressureScene {
 		// one degree stands as high as 0.9 hPa
 		// 500 hPa heights (dam) are drawn around 552, temperatures around 0
 		if (this.variable === "waves") return surfaceHeight(this.view, 1013.25); // the sea stays flat
+		const chosen = levelOf(this.variable);
+		if (chosen)
+			return surfaceHeight(
+				this.view,
+				this.show.pressure ? 1013.25 + (value - chosen.mid) * chosen.relief : 1013.25,
+			);
 		const level =
 			this.variable === "jet"
 				? 1013.25 + (value - 1040) * 0.6
@@ -208,6 +232,7 @@ export class PressureScene {
 					}
 				: null;
 		const fields = (list?: number[][]) => list?.map((values: number[]) => toField(data, values));
+		this.temps = fields(data.temp);
 		this.sea = {
 			g: fields(data.g),
 			wave: fields(data.wave),
@@ -269,7 +294,7 @@ export class PressureScene {
 
 		const n = frames.msl.length;
 		const t = Math.min(n - 1, Math.max(0, this.t));
-		const key = `${t.toFixed(3)}|${this.interval}|${this.moving ? 2 : this.factor}|${this.hours}|${this.pollutant}|${this.layers.isobars}`;
+		const key = `${t.toFixed(3)}|${this.interval}|${this.moving ? 2 : this.factor}|${this.hours}|${this.pollutant}|${this.show.temp}${this.show.pressure}|${this.layers.isobars}`;
 
 		if (key === this.preparedKey) return;
 
@@ -288,6 +313,7 @@ export class PressureScene {
 			upsample(f === 0 ? list[i0] : blend(list[i0], list[i1], f), detail);
 		this.rain = this.rainFrames ? at(this.rainFrames[`r${this.hours}`]) : null;
 		this.air = this.airFrames ? at(this.airFrames[this.pollutant]) : null;
+		this.warmth = this.temps ? at(this.temps) : null;
 		const main = this.sea.g ?? this.sea.wave;
 		this.extra = main ? at(main) : null;
 		this.waveU = this.sea.waveU ? at(this.sea.waveU) : null;
@@ -300,13 +326,17 @@ export class PressureScene {
 			: null;
 		const pressure =
 			this.variable === "msl" ||
+			this.variable === "sfc" ||
 			this.variable === "rain" ||
 			this.variable === "dust" ||
 			this.variable === "gust"
 				? this.fine
 				: sea;
 		this.centers =
-			pressure && this.variable !== "zero" && this.variable !== "waves"
+			pressure &&
+			(!levelOf(this.variable) || this.show.pressure) &&
+			this.variable !== "zero" &&
+			this.variable !== "waves"
 				? findCenters(pressure)
 				: [];
 	}
@@ -399,7 +429,14 @@ export class PressureScene {
 					: null;
 			const hazy =
 				this.variable === "dust" && this.air ? airColor(this.air.data[i], this.pollutant) : null;
+			const chosen = levelOf(this.variable);
+			const tint = !chosen
+				? null
+				: this.show.temp && this.warmth
+					? temperatureColor(this.warmth.data[i] + chosen.shift)
+					: DRY_COLOR;
 			const base =
+				tint ??
 				this.painted(i) ??
 				hazy ??
 				wet ??
@@ -437,7 +474,8 @@ export class PressureScene {
 		if (this.layers.borders) this.drawBorders(ctx, palette);
 		if (this.variable === "waves") this.drawWaves(ctx);
 
-		if (this.layers.isobars) this.drawIsobars(ctx, palette);
+		if ((!levelOf(this.variable) || this.show.pressure) && this.layers.isobars)
+			this.drawIsobars(ctx, palette);
 	}
 
 	private drawGraticule(ctx: Ctx, palette: typeof LIGHT) {
@@ -591,7 +629,12 @@ export class PressureScene {
 
 		if (!this.fine) return;
 
-		if (this.layers.wind && this.variable !== "zero") this.drawWind(ctx, dt);
+		if (
+			this.layers.wind &&
+			(!levelOf(this.variable) || this.show.wind) &&
+			this.variable !== "zero"
+		)
+			this.drawWind(ctx, dt);
 		if (this.layers.centers) this.drawCenters(ctx);
 	}
 
@@ -715,7 +758,7 @@ export class PressureScene {
 			const norm = Math.hypot(dx, dy) || 1;
 			const ux = dx / norm;
 			const uy = dy / norm;
-			const upper = !["msl", "rain", "gust", "waves"].includes(this.variable);
+			const upper = !["msl", "sfc", "rain", "gust", "waves"].includes(this.variable);
 			const length = Math.min(30, 9 + speed * (upper ? 0.35 : 0.8)) * lengthScale;
 			const alpha =
 				Math.min(1, Math.min(particle.age, particle.life - particle.age) / 0.35) * 0.95;
@@ -726,7 +769,20 @@ export class PressureScene {
 			const head = 6 * lengthScale;
 			const baseX = tipX - ux * head;
 			const baseY = tipY - uy * head;
-			const color = rgb(windColor(speed, upper), alpha);
+			const own =
+				this.variable === "gust" || this.variable === "jet" ? SCALES[this.variable] : null;
+			const color = rgb(own ? scaleColor(speed * 3.6, own) : windColor(speed, upper), alpha);
+			if (own) {
+				ctx.strokeStyle = `rgba(10, 15, 25, ${alpha})`;
+				ctx.lineWidth = 4;
+				ctx.beginPath();
+				ctx.moveTo(tailX, tailY);
+				ctx.lineTo(tipX, tipY);
+				ctx.lineTo(baseX - uy * head * 0.45, baseY + ux * head * 0.45);
+				ctx.moveTo(tipX, tipY);
+				ctx.lineTo(baseX + uy * head * 0.45, baseY - ux * head * 0.45);
+				ctx.stroke();
+			}
 
 			ctx.strokeStyle = color;
 			ctx.lineWidth = 1.6;

@@ -1,0 +1,56 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { PressureMap3D } from "@/components/tools/PressureMap3D";
+import { LEVELS, type Level } from "@/lib/pressure-grid";
+
+export function WeatherMap() {
+	const [level, setLevel] = useState<Level>("sfc");
+	const [show, setShow] = useState({ temp: true, wind: true, pressure: true });
+
+	// old links open the right level
+	useEffect(() => {
+		const asked = new URLSearchParams(window.location.search).get("level");
+		if (asked && asked in LEVELS) setLevel(asked as Level);
+	}, []);
+
+	return (
+		<>
+			<fieldset className="map-choice">
+				<legend>Στάθμη</legend>
+				{(Object.keys(LEVELS) as Level[]).map((key) => (
+					<label key={key}>
+						<input
+							type="radio"
+							name="level"
+							checked={level === key}
+							onChange={() => setLevel(key)}
+						/>
+						{LEVELS[key].label}
+					</label>
+				))}
+			</fieldset>
+			<fieldset className="map-choice">
+				<legend>Τι να φορτωθεί</legend>
+				{(
+					[
+						["temp", "Θερμοκρασία"],
+						["wind", "Άνεμος"],
+						["pressure", level === "sfc" ? "Πίεση" : "Πίεση και ύψη"],
+					] as const
+				).map(([key, label]) => (
+					<label key={key}>
+						<input
+							type="checkbox"
+							checked={show[key]}
+							onChange={() => setShow({ ...show, [key]: !show[key] })}
+						/>
+						{label}
+					</label>
+				))}
+			</fieldset>
+
+			<PressureMap3D key={level} variable={level} show={show} />
+		</>
+	);
+}

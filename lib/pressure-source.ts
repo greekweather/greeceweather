@@ -1,4 +1,5 @@
 import type { PressureData } from "@/lib/pressure-grid";
+import { levelOf } from "./pressure-grid";
 
 // Where the pressure and wind of the 3D map come from: the Open-Meteo forecast API, which gives
 // the open data of the ECMWF model (IFS, 0.25°) for any list of points, for free, without a key,
@@ -36,7 +37,20 @@ async function fetchBatch(
 	batch: { lat: number; lon: number }[],
 	fetcher: typeof fetch,
 	model: string | null,
-	kind: "msl" | "t850" | "z500" | "zero" | "rain" | "dust" | "gust" | "jet" | "waves",
+	kind:
+		| "msl"
+		| "t850"
+		| "z500"
+		| "zero"
+		| "rain"
+		| "dust"
+		| "gust"
+		| "jet"
+		| "waves"
+		| "sfc"
+		| "l850"
+		| "l500"
+		| "l250",
 ): Promise<Place[]> {
 	const params = new URLSearchParams({
 		latitude: batch.map((point) => point.lat).join(","),
@@ -74,6 +88,17 @@ async function fetchBatch(
 			"geopotential_height_250hPa,wind_speed_250hPa,wind_direction_250hPa,pressure_msl",
 		);
 
+	const level = levelOf(kind);
+	if (level) {
+		const names = [
+			level.iso,
+			level.temp,
+			`wind_speed_${level.wind}`,
+			`wind_direction_${level.wind}`,
+		];
+		params.set("hourly", [...new Set([...names, "pressure_msl"])].join(","));
+	}
+
 	const response = await fetcher(`https://api.open-meteo.com/v1/forecast?${params}`, {
 		next: { revalidate: 10_800 },
 	} as RequestInit);
@@ -90,7 +115,20 @@ export async function buildPressureData(
 	fetcher: typeof fetch = fetch,
 	now = Date.now(),
 	pauseMs = 400,
-	kind: "msl" | "t850" | "z500" | "zero" | "rain" | "dust" | "gust" | "jet" | "waves" = "msl",
+	kind:
+		| "msl"
+		| "t850"
+		| "z500"
+		| "zero"
+		| "rain"
+		| "dust"
+		| "gust"
+		| "jet"
+		| "waves"
+		| "sfc"
+		| "l850"
+		| "l500"
+		| "l250" = "msl",
 ): Promise<PressureData> {
 	const grid: Grid = kind === "waves" ? AEGEAN : GRID;
 	const points = gridPoints(grid);
@@ -147,8 +185,12 @@ export async function buildPressureData(
 	const msl = frame();
 	const u = frame();
 	// on the temperature map, the sea level pressure is kept too, for the highs and lows
-	const p850 = kind === "t850" || kind === "z500" || kind === "jet" ? frame() : undefined;
+	const p850 =
+		kind === "t850" || kind === "z500" || kind === "jet" || (levelOf(kind) && kind !== "sfc")
+			? frame()
+			: undefined;
 	const v = frame();
+	const warmth = levelOf(kind) ? frame() : undefined;
 	const gust = kind === "gust" ? frame() : undefined;
 	const sums =
 		kind === "rain" ? { r3: frame(), s3: frame(), r6: frame(), s6: frame() } : undefined;
@@ -160,39 +202,45 @@ export async function buildPressureData(
 
 		const pressure = pick(
 			hourly,
-			kind === "jet"
-				? "geopotential_height_250hPa"
-				: kind === "zero"
-					? "freezing_level_height"
-					: kind === "z500"
-						? "geopotential_height_500hPa"
-						: kind === "t850"
-							? "temperature_850hPa"
-							: "pressure_msl",
+			levelOf(kind)
+				? (levelOf(kind)?.iso as string)
+				: kind === "jet"
+					? "geopotential_height_250hPa"
+					: kind === "zero"
+						? "freezing_level_height"
+						: kind === "z500"
+							? "geopotential_height_500hPa"
+							: kind === "t850"
+								? "temperature_850hPa"
+								: "pressure_msl",
 		);
 		const speed = pick(
 			hourly,
 			kind === "zero"
 				? "wind_speed_700hPa"
-				: kind === "jet"
-					? "wind_speed_250hPa"
-					: kind === "z500"
-						? "wind_speed_500hPa"
-						: kind === "t850" || kind === "dust"
-							? "wind_speed_850hPa"
-							: "wind_speed_10m",
+				: levelOf(kind)
+					? `wind_speed_${levelOf(kind)?.wind}`
+					: kind === "jet"
+						? "wind_speed_250hPa"
+						: kind === "z500"
+							? "wind_speed_500hPa"
+							: kind === "t850" || kind === "dust"
+								? "wind_speed_850hPa"
+								: "wind_speed_10m",
 		);
 		const direction = pick(
 			hourly,
 			kind === "zero"
 				? "wind_direction_700hPa"
-				: kind === "jet"
-					? "wind_direction_250hPa"
-					: kind === "z500"
-						? "wind_direction_500hPa"
-						: kind === "t850" || kind === "dust"
-							? "wind_direction_850hPa"
-							: "wind_direction_10m",
+				: levelOf(kind)
+					? `wind_direction_${levelOf(kind)?.wind}`
+					: kind === "jet"
+						? "wind_direction_250hPa"
+						: kind === "z500"
+							? "wind_direction_500hPa"
+							: kind === "t850" || kind === "dust"
+								? "wind_direction_850hPa"
+								: "wind_direction_10m",
 		);
 
 		const sea = pick(hourly, "pressure_msl");
@@ -202,7 +250,11 @@ export async function buildPressureData(
 
 		const gusts = pick(hourly, "wind_gusts_10m");
 
+		const degrees = pick(hourly, levelOf(kind)?.temp ?? "none");
+
 		indexes.forEach((hour, f) => {
+			if (warmth && typeof degrees?.[hour] === "number")
+				warmth[f][pointIndex] = Math.round(degrees[hour] * 10);
 			if (gust && typeof gusts?.[hour] === "number")
 				gust[f][pointIndex] = Math.round(gusts[hour] * 10);
 			if (sums && wet) {
@@ -227,7 +279,11 @@ export async function buildPressureData(
 			if (typeof p === "number")
 				msl[f][pointIndex] = Math.round(
 					(kind === "zero" ? Math.max(0, p) : p) *
-						(kind === "zero" ? 0.1 : kind === "z500" || kind === "jet" ? 1 : 10),
+						(kind === "zero"
+							? 0.1
+							: kind === "z500" || kind === "jet" || (levelOf(kind) && kind !== "sfc")
+								? 1
+								: 10),
 				); // metres end up as dam (z500) or hundreds (zero)
 
 			const s = speed?.[hour];
@@ -273,6 +329,7 @@ export async function buildPressureData(
 		p: p850,
 		...sums,
 		g: gust,
+		temp: warmth,
 		...sea,
 		...air,
 		u,

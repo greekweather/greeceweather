@@ -19,6 +19,8 @@ export type PressureData = {
 	dust?: number[][];
 	pm10?: number[][];
 	pm25?: number[][];
+	/** temperature of the chosen level, C * 10 */
+	temp?: number[][];
 	/** gusts, m/s * 10 */
 	g?: number[][];
 	/** waves: height (m * 10), direction of travel (unit vector * 10) and land mask (10: land) */
@@ -521,6 +523,53 @@ export function airColor(value: number, kind: Particles): [number, number, numbe
 	while (band + 1 < AIR_COLORS.length && value >= AIR_LEVELS[kind][band + 1]) band += 1;
 	return band < 0 ? DRY_COLOR : AIR_COLORS[band];
 }
+
+// The levels of the combined map. `iso` is what the lines and the relief show, `mid` its usual
+// value, `shift` moves the temperature colours so that each level uses the whole scale.
+export const LEVELS = {
+	sfc: {
+		label: "Επιφάνεια",
+		iso: "pressure_msl",
+		temp: "temperature_2m",
+		wind: "10m",
+		mid: 1013,
+		relief: 1,
+		shift: 0,
+		lines: "Πίεση (hPa)",
+	},
+	l850: {
+		label: "850 hPa",
+		iso: "geopotential_height_850hPa",
+		temp: "temperature_850hPa",
+		wind: "850hPa",
+		mid: 146,
+		relief: 1.5,
+		shift: 0,
+		lines: "Ύψος (dam)",
+	},
+	l500: {
+		label: "500 hPa",
+		iso: "geopotential_height_500hPa",
+		temp: "temperature_500hPa",
+		wind: "500hPa",
+		mid: 552,
+		relief: 0.9,
+		shift: 22,
+		lines: "Ύψος (dam)",
+	},
+	l250: {
+		label: "250 hPa",
+		iso: "geopotential_height_250hPa",
+		temp: "temperature_250hPa",
+		wind: "250hPa",
+		mid: 1040,
+		relief: 0.6,
+		shift: 52,
+		lines: "Ύψος (dam)",
+	},
+} as const;
+export type Level = keyof typeof LEVELS;
+export const levelOf = (kind: string) => (kind in LEVELS ? LEVELS[kind as Level] : null);
 
 export type Scale = {
 	levels: number[];

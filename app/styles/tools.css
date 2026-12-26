@@ -1201,3 +1201,34 @@
 	gap: 10px;
 	margin: 14px 0;
 }
+
+.map-choice {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	border: 0;
+	padding: 0;
+	margin: 0 0 14px;
+}
+
+.map-choice legend {
+	margin-bottom: 6px;
+	font-weight: 700;
+}
+
+.map-choice label {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 44px;
+	padding: 0 14px;
+	border: 1.5px solid var(--border);
+	border-radius: var(--radius-sm);
+	background: var(--surface);
+	cursor: pointer;
+}
+
+.map-choice label:has(input:checked) {
+	border-color: var(--accent);
+	box-shadow: inset 0 0 0 1px var(--accent);
+}

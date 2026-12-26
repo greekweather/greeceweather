@@ -6,6 +6,7 @@ import {
 	AIR_LEVELS,
 	type Center,
 	formatFrame,
+	levelOf,
 	type Particles,
 	type PressureData,
 	pressureColor,
@@ -41,14 +42,30 @@ const degrees = (value: number, positive: string, negative: string) =>
 
 export function PressureMap3D({
 	variable = "msl",
+	show = { temp: true, wind: true, pressure: true },
 }: {
-	variable?: "msl" | "t850" | "z500" | "zero" | "rain" | "dust" | "gust" | "jet" | "waves";
+	show?: { temp: boolean; wind: boolean; pressure: boolean };
+	variable?:
+		| "msl"
+		| "t850"
+		| "z500"
+		| "zero"
+		| "rain"
+		| "dust"
+		| "gust"
+		| "jet"
+		| "waves"
+		| "sfc"
+		| "l850"
+		| "l500"
+		| "l250";
 }) {
 	const t850 = variable === "t850";
 	const z500 = variable === "z500";
 	const zero = variable === "zero";
 	const rain = variable === "rain";
 	const dust = variable === "dust";
+	const chosen = levelOf(variable);
 	const own =
 		variable === "gust" || variable === "jet" || variable === "waves" ? SCALES[variable] : null;
 	const [particles, setParticles] = useState<Particles>("dust");
@@ -86,6 +103,12 @@ export function PressureMap3D({
 	}, []);
 
 	// ---- the data -------------------------------------------------------------------------
+	// the choices of the combined map
+	useEffect(() => {
+		scene.show = { temp: show.temp, wind: show.wind, pressure: show.pressure };
+		redraw();
+	}, [scene, redraw, show.temp, show.wind, show.pressure]);
+
 	const load = useCallback(
 		async (first: boolean) => {
 			try {
@@ -499,6 +522,7 @@ export function PressureMap3D({
 								] as [keyof Layers, string][]
 							)
 								.filter(([key]) => !zero || (key !== "wind" && key !== "centers"))
+								.filter(([key]) => !chosen || key === "borders")
 								.filter(
 									([key]) => variable !== "waves" || (key !== "isobars" && key !== "centers"),
 								)
@@ -562,6 +586,45 @@ export function PressureMap3D({
 					)}
 
 					<div className="pmap-legends">
+						{chosen && show.temp && (
+							<div className="pmap-legend">
+								<h3>Θερμοκρασία (°C)</h3>
+								<ul>
+									{[-30, -22, -14, -6, -2, 2, 6, 14, 22, 30].map((stop) => (
+										<li key={stop}>
+											<i style={{ background: rgb(temperatureColor(stop)) }} />
+											<span>{stop - chosen.shift}°</span>
+										</li>
+									))}
+								</ul>
+							</div>
+						)}
+						{chosen && show.wind && (
+							<div className="pmap-legend">
+								<h3>Άνεμος (km/h)</h3>
+								<ul>
+									{(variable === "sfc" ? WIND_STOPS : UPPER_WIND_STOPS).map(([speed, color]) => (
+										<li key={speed}>
+											<i style={{ background: rgb(color) }} />
+											<span>{Math.round(speed * 3.6)}</span>
+										</li>
+									))}
+								</ul>
+							</div>
+						)}
+						{chosen && show.pressure && (
+							<div className="pmap-legend">
+								<h3>{chosen.lines}</h3>
+								<p className="pmap-marks">
+									<span style={{ color: HIGH_COLOR }}>
+										<b>H</b> υψηλή πίεση
+									</span>
+									<span style={{ color: LOW_COLOR }}>
+										<b>L</b> χαμηλή πίεση
+									</span>
+								</p>
+							</div>
+						)}
 						{own && (
 							<div className="pmap-legend">
 								<h3>
@@ -625,53 +688,53 @@ export function PressureMap3D({
 									</ul>
 								</div>
 							))}
-						<div className="pmap-legend">
-							<h3>
-								Ένταση ανέμου στα{" "}
-								{t850
-									? "850 hPa"
-									: z500
-										? "500 hPa"
-										: zero
-											? "700 hPa"
-											: dust
-												? "850 hPa"
-												: variable === "jet"
-													? "250 hPa"
+						{!chosen && variable !== "gust" && variable !== "jet" && (
+							<div className="pmap-legend">
+								<h3>
+									Ένταση ανέμου στα{" "}
+									{t850
+										? "850 hPa"
+										: z500
+											? "500 hPa"
+											: zero
+												? "700 hPa"
+												: dust
+													? "850 hPa"
 													: "10 m"}
-							</h3>
-							<ul>
-								{(variable === "msl" || rain || variable === "gust" || variable === "waves"
-									? WIND_STOPS
-									: UPPER_WIND_STOPS
-								).map(([speed, color], index, stops) => {
-									const next = stops[index + 1]?.[0];
+								</h3>
+								<ul>
+									{(variable === "msl" || rain || variable === "waves"
+										? WIND_STOPS
+										: UPPER_WIND_STOPS
+									).map(([speed, color], index, stops) => {
+										const next = stops[index + 1]?.[0];
 
-									return (
-										<li key={speed}>
-											<i style={{ background: rgb(color) }} />
-											<span>
-												{next === undefined ? `${speed}+` : `${speed}–${next}`} m/s
-												<small>
-													{" "}
-													·{" "}
-													{next === undefined
-														? `${Math.round(speed * 3.6)}+`
-														: `${Math.round(speed * 3.6)}–${Math.round(next * 3.6)}`}{" "}
-													km/h
-												</small>
-											</span>
-										</li>
-									);
-								})}
-							</ul>
-							<p className="tool-muted">
-								Όσο πιο γρήγορα κινείται ένα βέλος και όσο πιο έντονο είναι το χρώμα του, τόσο
-								ισχυρότερος ο άνεμος.
-							</p>
-						</div>
+										return (
+											<li key={speed}>
+												<i style={{ background: rgb(color) }} />
+												<span>
+													{next === undefined ? `${speed}+` : `${speed}–${next}`} m/s
+													<small>
+														{" "}
+														·{" "}
+														{next === undefined
+															? `${Math.round(speed * 3.6)}+`
+															: `${Math.round(speed * 3.6)}–${Math.round(next * 3.6)}`}{" "}
+														km/h
+													</small>
+												</span>
+											</li>
+										);
+									})}
+								</ul>
+								<p className="tool-muted">
+									Όσο πιο γρήγορα κινείται ένα βέλος και όσο πιο έντονο είναι το χρώμα του, τόσο
+									ισχυρότερος ο άνεμος.
+								</p>
+							</div>
+						)}
 
-						{!rain && !dust && !own && (
+						{!rain && !dust && !own && !chosen && (
 							<div className="pmap-legend">
 								<h3>
 									{t850
