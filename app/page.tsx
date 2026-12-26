@@ -48,23 +48,7 @@ export default async function HomePage() {
 			>
 				<div className="container hero-inner">
 					<p className="eyebrow">ΜΕΤΕΩΡΟΛΟΓΙΑ · ΕΛΛΑΔΑ</p>
-					<h1>
-						Ο καιρός, χωρίς υπερβολές και{" "}
-						<a
-							href="https://christikolexiko.academyofathens.gr/index.php?catid=2&id=2&option=com_content&pageS=873&view=article"
-							target="_blank"
-							rel="noopener noreferrer"
-							title="Εντυπωσιοθηρία: η διαρκής επιδίωξη εντυπώσεων"
-							style={{
-								color: "inherit",
-								textDecoration: "underline dotted",
-								textUnderlineOffset: "0.18em",
-							}}
-						>
-							εντυπωσιοθηρία
-						</a>
-						.
-					</h1>
+					<h1>Ο καιρός, χωρίς υπερβολές και εντυπωσιοθηρία.</h1>
 					<p className="hero-copy">
 						Προγνώσεις, αναλύσεις και μετεωρολογικά άρθρα που βασίζονται στα διαθέσιμα επιστημονικά
 						δεδομένα. Με ψυχραιμία, σαφήνεια και χωρίς κινδυνολογία.

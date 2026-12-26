@@ -12,6 +12,13 @@ export const metadata: Metadata = {
 
 const TOOLS = [
 	{
+		href: "/tools/precip-type",
+		title: "Υετός: είδος και ένταση (3D)",
+		text: "Βροχή, χιονόνερο, χιόνι, παγωμένη βροχή ή καταιγίδα, και πόσο δυνατά, ώρα με την ώρα.",
+		uses: ["Είδος υετού", "Ένταση", "Πρόγνωση 48 ωρών"],
+		icon: <MapIcon size={34} />,
+	},
+	{
 		href: "/tools/map",
 		title: "Χάρτης καιρού (3D)",
 		text: "Επιφάνεια, 850, 500 ή 250 hPa: διάλεξε θερμοκρασία, άνεμο, πίεση ή όλα μαζί.",
@@ -27,7 +34,7 @@ const TOOLS = [
 	},
 	{
 		href: "/tools/gusts",
-		title: "Ανεμοθύελλες και ριπές (3D)",
+		title: "Ριπές ανέμου (3D)",
 		text: "Οι ισχυρότερες ριπές του ανέμου στα 10 m, μαζί με την πίεση.",
 		uses: ["Πρόγνωση 48 ωρών", "Άνεμοι"],
 		icon: <MapIcon size={34} />,
@@ -94,6 +101,7 @@ const GROUPS = [
 	{ id: "maps", title: "Χάρτης καιρού", tools: ["map"] },
 	{ id: "wind", title: "Άνεμος και θάλασσα", tools: ["gusts", "waves"] },
 	{ id: "snow", title: "Χιόνι και ψύχος", tools: ["snow-level", "snow-map", "freezing-level"] },
+	{ id: "precip", title: "Υετός", tools: ["precip-type", "precipitation"] },
 	{ id: "storm", title: "Καταιγίδες", tools: ["storm"] },
 	{ id: "air", title: "Ποιότητα αέρα", tools: ["dust"] },
 ];

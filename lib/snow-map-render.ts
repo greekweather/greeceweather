@@ -403,9 +403,8 @@ export class SnowScene {
 
 					if (this.layer === "type") {
 						const best = mostLikely(chances);
-						// coloured only where something falls: the heavier it is, the deeper the colour
-						const heavy = Math.min(1, Math.sqrt(column.pr / 8));
-						const strength = column.pr < 0.1 ? 0 : (0.4 + 0.55 * heavy) * (z <= 1 ? 0.85 : 1);
+						// every point shows what would fall there in these conditions
+						const strength = z <= 1 ? 0.7 : 0.88;
 
 						color = mix(land, KIND_COLOR[best.kind], strength);
 					} else {

@@ -12,6 +12,7 @@ import {
 	type Particles,
 	type Polyline,
 	type PressureData,
+	PTYPES,
 	pressureColor,
 	project,
 	rainColor,
@@ -63,7 +64,7 @@ export const HIGH_COLOR = "#1d4ed8";
 export const LOW_COLOR = "#dc2626";
 
 // seconds of weather for every second of the animation: 20 m/s then moves an arrow about 1.6°/s
-const TIME_SCALE = 9000;
+const TIME_SCALE = 4500;
 const LIGHT_DIRECTION = (() => {
 	const v = [-0.45, 0.55, 0.7];
 	const length = Math.hypot(v[0], v[1], v[2]);
@@ -98,6 +99,7 @@ export class PressureScene {
 		| "gust"
 		| "jet"
 		| "waves"
+		| "ptype"
 		| "sfc"
 		| "l850"
 		| "l500"
@@ -111,6 +113,8 @@ export class PressureScene {
 	private air: Field | null = null;
 	private airFrames: Record<Particles, Field[]> | null = null;
 	show = { temp: true, wind: true, pressure: true };
+	private typeFrames?: Field[][];
+	private typeFields: Field[] = [];
 	private warmth: Field | null = null;
 	private extra: Field | null = null;
 	private waveU: Field | null = null;
@@ -120,6 +124,22 @@ export class PressureScene {
 	private rain: Field | null = null;
 	private snow: Field | null = null;
 	private rainFrames: Record<"r3" | "s3" | "r6" | "s6", Field[]> | null = null;
+
+	// the strongest type of precipitation in the cell, deeper the heavier it falls
+	private typeAt(i: number): [number, number, number] {
+		let best = 0;
+		let amount = 0;
+		this.typeFields.forEach((field, type) => {
+			if (field.data[i] > amount) {
+				amount = field.data[i];
+				best = type;
+			}
+		});
+		if (amount < 0.1) return DRY_COLOR;
+		const t = Math.min(1, Math.sqrt(amount / 10));
+		const { light, heavy } = PTYPES[best];
+		return [0, 1, 2].map((c) => light[c] + (heavy[c] - light[c]) * t) as [number, number, number];
+	}
 
 	private windAt(i: number, upper: boolean) {
 		if (!this.u || !this.v || !this.fine) return DRY_COLOR;
@@ -154,6 +174,7 @@ export class PressureScene {
 
 	// gusts and waves colour the surface by their own quantity
 	private painted(i: number): [number, number, number] | null {
+		if (this.variable === "ptype") return this.typeAt(i);
 		if (this.variable === "gust" && this.extra)
 			return scaleColor(this.extra.data[i] * 3.6, SCALES.gust);
 		if (this.variable === "waves" && this.extra)
@@ -251,6 +272,9 @@ export class PressureScene {
 				: null;
 		const fields = (list?: number[][]) => list?.map((values: number[]) => toField(data, values));
 		this.temps = fields(data.temp);
+		this.typeFrames = data.types?.map((list: number[][]) =>
+			list.map((values) => toField(data, values)),
+		);
 		this.sea = {
 			g: fields(data.g),
 			wave: fields(data.wave),
@@ -332,6 +356,7 @@ export class PressureScene {
 		this.rain = this.rainFrames ? at(this.rainFrames[`r${this.hours}`]) : null;
 		this.air = this.airFrames ? at(this.airFrames[this.pollutant]) : null;
 		this.warmth = this.temps ? at(this.temps) : null;
+		this.typeFields = this.typeFrames?.map((list) => at(list)) ?? [];
 		const main = this.sea.g ?? this.sea.wave;
 		this.extra = main ? at(main) : null;
 		this.waveU = this.sea.waveU ? at(this.sea.waveU) : null;
@@ -346,6 +371,7 @@ export class PressureScene {
 			this.variable === "msl" ||
 			this.variable === "sfc" ||
 			this.variable === "rain" ||
+			this.variable === "ptype" ||
 			this.variable === "dust" ||
 			this.variable === "gust"
 				? this.fine
@@ -655,6 +681,8 @@ export class PressureScene {
 		if (
 			this.layers.wind &&
 			this.variable !== "dust" &&
+			this.variable !== "rain" &&
+			this.variable !== "ptype" &&
 			(!levelOf(this.variable) || this.show.wind) &&
 			this.variable !== "zero"
 		)
@@ -780,31 +808,23 @@ export class PressureScene {
 			const ux = dx / norm;
 			const uy = dy / norm;
 			const upper = !["msl", "sfc", "rain", "gust", "waves"].includes(this.variable);
-			const length = Math.min(30, 9 + speed * (upper ? 0.35 : 0.8)) * lengthScale;
+			const length = Math.min(17, 7 + speed * (upper ? 0.15 : 0.4)) * lengthScale;
 			const alpha =
 				Math.min(1, Math.min(particle.age, particle.life - particle.age) / 0.35) * 0.95;
 			const tailX = here.x - ux * length * 0.5;
 			const tailY = here.y - uy * length * 0.5;
 			const tipX = here.x + ux * length * 0.5;
 			const tipY = here.y + uy * length * 0.5;
-			const head = 6 * lengthScale;
+			const head = 4.5 * lengthScale;
 			const baseX = tipX - ux * head;
 			const baseY = tipY - uy * head;
-			const windSurface = levelOf(this.variable) !== null && !this.show.temp;
-			const own = this.variable === "gust" ? SCALES.gust : null;
-			const color = rgb(
-				own
-					? scaleColor(speed * 3.6, own)
-					: windSurface
-						? windColor(speed, upper)
-						: arrowColor(speed, upper),
-				alpha,
-			);
-			ctx.strokeStyle =
-				own || windSurface
-					? `rgba(45, 60, 80, ${alpha * 0.85})`
-					: `rgba(70, 85, 105, ${alpha * 0.9})`;
-			ctx.lineWidth = 4;
+			// plain white arrows; only the wave map colours them, because there the surface is not wind
+			const color =
+				this.variable === "waves"
+					? rgb(arrowColor(speed, upper), alpha)
+					: rgb([255, 255, 255], alpha);
+			ctx.strokeStyle = `rgba(45, 60, 80, ${alpha * 0.75})`;
+			ctx.lineWidth = 3.2;
 			ctx.beginPath();
 			ctx.moveTo(tailX, tailY);
 			ctx.lineTo(tipX, tipY);

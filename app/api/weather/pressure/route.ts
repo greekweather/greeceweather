@@ -29,6 +29,7 @@ const slots: Record<
 	| "gust"
 	| "jet"
 	| "waves"
+	| "ptype"
 	| "sfc"
 	| "l850"
 	| "l500"
@@ -44,6 +45,7 @@ const slots: Record<
 	gust: { kept: null, loading: null },
 	jet: { kept: null, loading: null },
 	waves: { kept: null, loading: null },
+	ptype: { kept: null, loading: null },
 	sfc: { kept: null, loading: null },
 	l850: { kept: null, loading: null },
 	l500: { kept: null, loading: null },
@@ -61,6 +63,7 @@ async function load(
 		| "gust"
 		| "jet"
 		| "waves"
+		| "ptype"
 		| "sfc"
 		| "l850"
 		| "l500"
@@ -95,6 +98,7 @@ export async function GET(request: Request) {
 		asked === "gust" ||
 		asked === "jet" ||
 		asked === "waves" ||
+		asked === "ptype" ||
 		asked === "sfc" ||
 		asked === "l850" ||
 		asked === "l500" ||

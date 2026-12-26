@@ -7,9 +7,11 @@ import {
 	arrowColor,
 	type Center,
 	formatFrame,
+	LEVELS,
 	levelOf,
 	type Particles,
 	type PressureData,
+	PTYPES,
 	RAIN_COLORS,
 	RAIN_LEVELS,
 	SCALES,
@@ -73,6 +75,39 @@ function Legend({
 	);
 }
 
+// indicative daily-mean ranges in ug/m3 (first two limits around the WHO guideline and twice it)
+const HEALTH_LIMITS = { dust: [50, 150, 300], pm10: [45, 100, 200], pm25: [15, 35, 55] };
+const HEALTH = [
+	["#3a9d5d", "Φυσιολογικά: καμία ιδιαίτερη προφύλαξη"],
+	["#e8c22e", "Ευπαθείς ομάδες: λιγότερη έντονη άσκηση έξω"],
+	["#ee8a2b", "Προφυλάξεις για όλους: περιόρισε την έκθεση, μάσκα FFP2"],
+	["#d63b34", "Μείνε μέσα, με κλειστά παράθυρα"],
+];
+
+function Health({ kind }: { kind: keyof typeof HEALTH_LIMITS }) {
+	const limits = HEALTH_LIMITS[kind];
+
+	return (
+		<div className="pmap-legend">
+			<h3>Επίπτωση στην υγεία (µg/m³)</h3>
+			<ul className="health-scale">
+				{HEALTH.map(([color, text], i) => (
+					<li key={color} style={{ borderColor: color }}>
+						<b>
+							{i === 0
+								? `0–${limits[0]}`
+								: i === 3
+									? `${limits[2]}+`
+									: `${limits[i - 1]}–${limits[i]}`}
+						</b>{" "}
+						{text}
+					</li>
+				))}
+			</ul>
+		</div>
+	);
+}
+
 export function PressureMap3D({
 	variable = "msl",
 	show = { temp: true, wind: true, pressure: true },
@@ -88,6 +123,7 @@ export function PressureMap3D({
 		| "gust"
 		| "jet"
 		| "waves"
+		| "ptype"
 		| "sfc"
 		| "l850"
 		| "l500"
@@ -98,6 +134,8 @@ export function PressureMap3D({
 	const zero = variable === "zero";
 	const rain = variable === "rain";
 	const dust = variable === "dust";
+	// nothing gives these maps a relief, so there is no 3D to choose
+	const flat = variable === "waves" || (variable in LEVELS && !show.pressure);
 	const chosen = levelOf(variable);
 	const own =
 		variable === "gust" || variable === "waves" || variable === "zero" ? SCALES[variable] : null;
@@ -142,8 +180,9 @@ export function PressureMap3D({
 	// the choices of the combined map
 	useEffect(() => {
 		scene.show = { temp: show.temp, wind: show.wind, pressure: show.pressure };
+		if (variable in LEVELS || variable === "waves") scene.reset(flat ? "flat" : "3d");
 		redraw();
-	}, [scene, redraw, show.temp, show.wind, show.pressure]);
+	}, [scene, redraw, variable, flat, show.temp, show.wind, show.pressure]);
 
 	const load = useCallback(
 		async (first: boolean) => {
@@ -250,7 +289,7 @@ export function PressureMap3D({
 			scene.resize(width, height);
 
 			if (first) {
-				scene.reset("3d");
+				scene.reset(flat ? "flat" : "3d");
 				first = false;
 			}
 
@@ -362,7 +401,7 @@ export function PressureMap3D({
 			themeObserver.disconnect();
 			overlay.removeEventListener("wheel", onWheel);
 		};
-	}, [scene, redraw]);
+	}, [scene, redraw, flat]);
 
 	useEffect(() => {
 		playingRef.current = playing;
@@ -508,42 +547,46 @@ export function PressureMap3D({
 							</div>
 						</fieldset>
 
-						<fieldset>
-							<legend>Προβολή</legend>
-							<div className="pmap-segment">
-								<button
-									type="button"
-									onClick={() => {
-										scene.reset("3d");
-										redraw();
-									}}
-								>
-									3D
-								</button>
-								<button
-									type="button"
-									onClick={() => {
-										scene.reset("flat");
-										redraw();
-									}}
-								>
-									Από πάνω
-								</button>
-							</div>
-						</fieldset>
+						{!flat && (
+							<fieldset>
+								<legend>Προβολή</legend>
+								<div className="pmap-segment">
+									<button
+										type="button"
+										onClick={() => {
+											scene.reset("3d");
+											redraw();
+										}}
+									>
+										3D
+									</button>
+									<button
+										type="button"
+										onClick={() => {
+											scene.reset("flat");
+											redraw();
+										}}
+									>
+										Από πάνω
+									</button>
+								</div>
+							</fieldset>
+						)}
 
-						<fieldset>
-							<legend>Ύψος ανάγλυφου</legend>
-							<input
-								type="range"
-								min={0.3}
-								max={3}
-								step={0.1}
-								value={exaggeration}
-								aria-label="Ύψος του ανάγλυφου"
-								onChange={(event) => setExaggeration(Number(event.target.value))}
-							/>
-						</fieldset>
+						{!flat && (
+							<fieldset>
+								<legend>Ύψος ανάγλυφου</legend>
+								<input
+									type="range"
+									min={0.3}
+									max={3}
+									step={0.1}
+									value={exaggeration}
+									aria-label="Ύψος του ανάγλυφου"
+									onChange={(event) => setExaggeration(Number(event.target.value))}
+								/>
+							</fieldset>
+						)}
 
 						<fieldset className="pmap-layers">
 							<legend>Στοιχεία</legend>
@@ -557,7 +600,7 @@ export function PressureMap3D({
 							)
 								.filter(([key]) => !zero || (key !== "wind" && key !== "centers"))
 								.filter(([key]) => !chosen || key === "borders")
-								.filter(([key]) => !dust || key !== "wind")
+								.filter(([key]) => !(dust || rain || variable === "ptype") || key !== "wind")
 								.filter(
 									([key]) => variable !== "waves" || (key !== "isobars" && key !== "centers"),
 								)
@@ -621,6 +664,27 @@ export function PressureMap3D({
 					)}
 
 					<div className="pmap-legends">
+						{variable === "ptype" && (
+							<div className="pmap-legend">
+								<h3>Είδος και ένταση (mm/h)</h3>
+								{PTYPES.map((type) => (
+									<div key={type.label}>
+										<span>{type.label}</span>
+										<div
+											className="pmap-bar-colors"
+											style={{
+												background: `linear-gradient(90deg, rgb(${type.light.join(",")}), rgb(${type.heavy.join(",")}))`,
+											}}
+										/>
+									</div>
+								))}
+								<div className="pmap-bar-scale">
+									<span>0.1</span>
+									<span>2.5</span>
+									<span>10+</span>
+								</div>
+							</div>
+						)}
 						{own && (
 							<Legend
 								title={`${own.title} (${own.unit})`}
@@ -629,11 +693,14 @@ export function PressureMap3D({
 							/>
 						)}
 						{dust && (
-							<Legend
-								title={`${particles === "dust" ? "Σκόνη" : particles === "pm10" ? "PM10" : "PM2.5"} (µg/m³)`}
-								levels={AIR_LEVELS[particles]}
-								colors={AIR_COLORS}
-							/>
+							<>
+								<Legend
+									title={`${particles === "dust" ? "Σκόνη" : particles === "pm10" ? "PM10" : "PM2.5"} (µg/m³)`}
+									levels={AIR_LEVELS[particles]}
+									colors={AIR_COLORS}
+								/>
+								<Health kind={particles} />
+							</>
 						)}
 						{rain && (
 							<>
@@ -656,9 +723,9 @@ export function PressureMap3D({
 								colors={TEMP_BANDS.map((band) => temperatureColor(band))}
 							/>
 						)}
-						{!zero && !dust && variable !== "gust" && (!chosen || show.wind) && (
+						{(variable === "waves" || (chosen && show.wind)) && (
 							<Legend
-								title={chosen && !show.temp ? "Ταχύτητα ανέμου (km/h)" : "Βέλη ανέμου (km/h)"}
+								title={chosen ? "Ταχύτητα ανέμου (km/h)" : "Βέλη ανέμου (km/h)"}
 								levels={windStops.map(([speed]) => Math.round(speed * 3.6))}
 								colors={windStops.map(([speed, color]) =>
 									chosen && !show.temp ? color : arrowColor(speed, windStops === UPPER_WIND_STOPS),

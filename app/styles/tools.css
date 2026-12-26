@@ -1232,3 +1232,17 @@
 	border-color: var(--accent);
 	box-shadow: inset 0 0 0 1px var(--accent);
 }
+
+.pmap-legend ul.health-scale {
+	display: grid;
+	gap: 8px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.health-scale li {
+	display: block;
+	padding-left: 10px;
+	border-left: 8px solid;
+}

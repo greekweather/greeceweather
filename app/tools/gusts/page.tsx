@@ -4,7 +4,7 @@ import { PressureMap3D } from "@/components/tools/PressureMap3D";
 import { ToolDisclaimer } from "@/components/tools/ToolDisclaimer";
 
 export const metadata: Metadata = {
-	title: "Ανεμοθύελλες και ριπές · Εργαλεία · GreeceWeather",
+	title: "Ριπές ανέμου · Εργαλεία · GreeceWeather",
 	alternates: { canonical: "/tools/gusts" },
 };
 
@@ -16,7 +16,7 @@ export default function PressureMapPage() {
 					<p className="eyebrow">
 						<Link href="/tools">ΕΡΓΑΛΕΙΑ</Link>
 					</p>
-					<h1>Ανεμοθύελλες και ριπές (3D)</h1>
+					<h1>Ριπές ανέμου (3D)</h1>
 					<p>Οι ισχυρότερες ριπές του ανέμου στα 10 m, μαζί με την πίεση.</p>
 				</div>
 			</section>

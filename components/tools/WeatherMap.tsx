@@ -6,7 +6,7 @@ import { LEVELS, type Level } from "@/lib/pressure-grid";
 
 export function WeatherMap() {
 	const [level, setLevel] = useState<Level>("sfc");
-	const [show, setShow] = useState({ temp: true, wind: true, pressure: true });
+	const [show, setShow] = useState({ temp: true, wind: false, pressure: true });
 
 	// old links open the right level
 	useEffect(() => {
@@ -46,7 +46,15 @@ export function WeatherMap() {
 							<input
 								type="checkbox"
 								checked={show[key]}
-								onChange={() => setShow({ ...show, [key]: !show[key] })}
+								onChange={() =>
+									setShow({
+										...show,
+										[key]: !show[key],
+										// the surface shows one of the two: temperature or wind
+										...(key === "temp" && !show.temp ? { wind: false } : {}),
+										...(key === "wind" && !show.wind ? { temp: false } : {}),
+									})
+								}
 							/>
 							{label}
 						</label>

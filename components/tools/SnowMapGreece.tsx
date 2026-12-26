@@ -593,23 +593,15 @@ export function SnowMapGreece() {
 					<div className="pmap-legends">
 						{layer === "type" ? (
 							<div className="pmap-legend">
-								<h3>Είδος και ένταση υετού</h3>
-								{(["snow", "sleet", "rain", "freezing", "pellets"] as Kind[]).map((kind) => (
-									<div key={kind}>
-										<span>{KIND_LABEL[kind]}</span>
-										<div
-											className="pmap-bar-colors"
-											style={{
-												background: `linear-gradient(90deg, #d6dcd0, ${rgb(KIND_COLOR[kind])})`,
-											}}
-										/>
-									</div>
-								))}
-								<div className="pmap-bar-scale">
-									<span>καθόλου</span>
-									<span>2 mm/h</span>
-									<span>8+ mm/h</span>
-								</div>
+								<h3>Τι θα έπεφτε σε κάθε σημείο</h3>
+								<ul>
+									{(["snow", "sleet", "rain", "freezing", "pellets"] as Kind[]).map((kind) => (
+										<li key={kind}>
+											<i style={{ background: rgb(KIND_COLOR[kind]) }} />
+											<span>{KIND_LABEL[kind]}</span>
+										</li>
+									))}
+								</ul>
 							</div>
 						) : (
 							<div className="pmap-legend">
