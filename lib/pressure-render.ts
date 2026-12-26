@@ -654,6 +654,7 @@ export class PressureScene {
 
 		if (
 			this.layers.wind &&
+			this.variable !== "dust" &&
 			(!levelOf(this.variable) || this.show.wind) &&
 			this.variable !== "zero"
 		)

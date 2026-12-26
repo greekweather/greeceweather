@@ -38,19 +38,26 @@ export function WeatherMap() {
 						["wind", "Άνεμος"],
 						["pressure", level === "sfc" ? "Πίεση" : "Πίεση και ύψη"],
 					] as const
-				).map(([key, label]) => (
-					<label key={key}>
-						<input
-							type="checkbox"
-							checked={show[key]}
-							onChange={() => setShow({ ...show, [key]: !show[key] })}
-						/>
-						{label}
-					</label>
-				))}
+				)
+					// no height lines at 250 hPa: the jet is read from the wind itself
+					.filter(([key]) => level !== "l250" || key !== "pressure")
+					.map(([key, label]) => (
+						<label key={key}>
+							<input
+								type="checkbox"
+								checked={show[key]}
+								onChange={() => setShow({ ...show, [key]: !show[key] })}
+							/>
+							{label}
+						</label>
+					))}
 			</fieldset>
 
-			<PressureMap3D key={level} variable={level} show={show} />
+			<PressureMap3D
+				key={level}
+				variable={level}
+				show={level === "l250" ? { ...show, pressure: false } : show}
+			/>
 		</>
 	);
 }

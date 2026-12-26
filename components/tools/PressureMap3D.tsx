@@ -10,10 +10,8 @@ import {
 	levelOf,
 	type Particles,
 	type PressureData,
-	pressureColor,
 	RAIN_COLORS,
 	RAIN_LEVELS,
-	rgb,
 	SCALES,
 	SNOW_COLORS,
 	SNOW_LEVELS,
@@ -559,6 +557,7 @@ export function PressureMap3D({
 							)
 								.filter(([key]) => !zero || (key !== "wind" && key !== "centers"))
 								.filter(([key]) => !chosen || key === "borders")
+								.filter(([key]) => !dust || key !== "wind")
 								.filter(
 									([key]) => variable !== "waves" || (key !== "isobars" && key !== "centers"),
 								)
@@ -657,7 +656,7 @@ export function PressureMap3D({
 								colors={TEMP_BANDS.map((band) => temperatureColor(band))}
 							/>
 						)}
-						{!zero && variable !== "gust" && (!chosen || show.wind) && (
+						{!zero && !dust && variable !== "gust" && (!chosen || show.wind) && (
 							<Legend
 								title={chosen && !show.temp ? "Ταχύτητα ανέμου (km/h)" : "Βέλη ανέμου (km/h)"}
 								levels={windStops.map(([speed]) => Math.round(speed * 3.6))}

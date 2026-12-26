@@ -468,10 +468,16 @@ const TEMPERATURE_STOPS: [number, [number, number, number]][] = [
 export const TEMP_BANDS = Array.from({ length: 17 }, (_, i) => -40 + i * 5);
 export const temperatureColor = (celsius: number) => ramp(TEMPERATURE_STOPS, celsius);
 // arrows over a surface that shows something else are greys, so no two legends share colours
-export const arrowColor = (metresPerSecond: number, upper = false): [number, number, number] => {
-	const t = Math.min(1, metresPerSecond / (upper ? 60 : 30));
-	return [Math.round(255 - 175 * t), Math.round(255 - 165 * t), Math.round(255 - 150 * t)];
-};
+export const arrowColor = (metresPerSecond: number, upper = false): [number, number, number] =>
+	ramp(
+		[
+			[0, [255, 255, 255]],
+			[0.3, [250, 222, 160]],
+			[0.6, [222, 145, 70]],
+			[1, [135, 70, 35]],
+		],
+		Math.min(1, metresPerSecond / (upper ? 60 : 30)),
+	);
 export const RAIN_LEVELS = [0.2, 1, 3, 7, 15, 30, 50, 80, 120];
 export const RAIN_COLORS: [number, number, number][] = [
 	[170, 215, 245],
@@ -609,7 +615,7 @@ export const SCALES: Record<"gust" | "waves" | "zero", Scale> = {
 	gust: {
 		title: "Ριπές ανέμου",
 		unit: "km/h",
-		levels: [0, 30, 50, 65, 80, 90, 105, 120, 150, 180],
+		levels: [0, 30, 50, 65, 80, 90, 105, 120, 150, 180, 210, 240],
 		colors: [
 			[232, 242, 250],
 			[170, 215, 245],
@@ -621,6 +627,8 @@ export const SCALES: Record<"gust" | "waves" | "zero", Scale> = {
 			[150, 20, 120],
 			[70, 10, 70],
 			[190, 80, 190],
+			[215, 130, 210],
+			[245, 200, 240],
 		],
 	},
 	waves: {

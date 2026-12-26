@@ -66,13 +66,12 @@ const DARK = {
 	lineHalo: "rgba(0,0,0,0.75)",
 };
 
+// quiet land, so that the precipitation colours are what stands out
 const LAND_STOPS: [number, Rgb][] = [
-	[0, [124, 160, 104]],
-	[300, [166, 176, 112]],
-	[800, [178, 152, 112]],
-	[1500, [158, 140, 126]],
-	[2200, [200, 195, 190]],
-	[2900, [244, 244, 244]],
+	[0, [214, 220, 208]],
+	[800, [200, 198, 186]],
+	[1800, [184, 178, 170]],
+	[2900, [236, 236, 236]],
 ];
 
 const SNOW_RAMP: [number, Rgb][] = [
@@ -404,7 +403,9 @@ export class SnowScene {
 
 					if (this.layer === "type") {
 						const best = mostLikely(chances);
-						const strength = (0.3 + 0.62 * best.probability) * sea;
+						// coloured only where something falls: the heavier it is, the deeper the colour
+						const heavy = Math.min(1, Math.sqrt(column.pr / 8));
+						const strength = column.pr < 0.1 ? 0 : (0.4 + 0.55 * heavy) * (z <= 1 ? 0.85 : 1);
 
 						color = mix(land, KIND_COLOR[best.kind], strength);
 					} else {

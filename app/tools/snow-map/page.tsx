@@ -4,7 +4,7 @@ import { SnowMapGreece } from "@/components/tools/SnowMapGreece";
 import { ToolDisclaimer } from "@/components/tools/ToolDisclaimer";
 
 export const metadata: Metadata = {
-	title: "Χάρτης χιονιού στην Ελλάδα · Εργαλεία · GreeceWeather",
+	title: "Είδος υετού στην Ελλάδα · Εργαλεία · GreeceWeather",
 	description:
 		"Πού θα είναι χιόνι, χιονόνερο ή βροχή τις επόμενες 48 ώρες στην Ελλάδα: πιθανότητες ανά είδος υετού, χιονοστρώση και το όριο του χιονιού πάνω στο ανάγλυφο των βουνών, σε 3D.",
 	alternates: { canonical: "/tools/snow-map" },
@@ -18,7 +18,7 @@ export default function SnowMapPage() {
 					<p className="eyebrow">
 						<Link href="/tools">ΕΡΓΑΛΕΙΑ</Link>
 					</p>
-					<h1>Χάρτης χιονιού στην Ελλάδα</h1>
+					<h1>Είδος υετού στην Ελλάδα</h1>
 					<p>
 						Τι θα πέφτει σε κάθε σημείο της Ελλάδας τις επόμενες 48 ώρες: χιόνι, χιονόνερο ή βροχή,
 						με πιθανότητες, και πού θα στρώνει. Η μπλε γραμμή είναι το όριο του χιονιού πάνω στα
