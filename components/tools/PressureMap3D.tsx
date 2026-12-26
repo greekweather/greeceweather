@@ -43,6 +43,7 @@ function positionOf(times: number[], unix: number): number {
 const degrees = (value: number, positive: string, negative: string) =>
 	`${Math.abs(Math.round(value))}°${value >= 0 ? positive : negative}`;
 
+// one continuous bar; long scales label every second value so that the numbers do not collide
 function Legend({
 	title,
 	levels,
@@ -52,17 +53,24 @@ function Legend({
 	levels: readonly number[];
 	colors: readonly (readonly number[])[];
 }) {
+	const every = levels.length > 9 && levels.length % 2 === 1 ? 2 : 1; // keeps both ends
+
 	return (
 		<div className="pmap-legend">
 			<h3>{title}</h3>
-			<ul>
-				{levels.map((level, i) => (
-					<li key={level}>
-						<i style={{ background: `rgb(${colors[i].join(",")})` }} />
-						<span>{i === levels.length - 1 ? `${level}+` : `${level} έως ${levels[i + 1]}`}</span>
-					</li>
-				))}
-			</ul>
+			<div
+				className="pmap-bar-colors"
+				style={{
+					background: `linear-gradient(90deg, ${colors.map((color) => `rgb(${color.join(",")})`).join(",")})`,
+				}}
+			/>
+			<div className="pmap-bar-scale">
+				{levels
+					.filter((_, i) => i % every === 0)
+					.map((level) => (
+						<span key={level}>{level}</span>
+					))}
+			</div>
 		</div>
 	);
 }

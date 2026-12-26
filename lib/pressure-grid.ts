@@ -411,8 +411,8 @@ export function findCenters(field: Field, radiusDegrees = 7, prominence = 2): Ce
 // ---- colours ---------------------------------------------------------------------------------
 
 const PRESSURE_STOPS: [number, [number, number, number]][] = [
-	[910, [25, 0, 30]],
-	[935, [60, 0, 60]],
+	[910, [190, 80, 190]],
+	[935, [140, 40, 130]],
 	[950, [95, 5, 60]],
 	[965, [140, 20, 45]],
 	[985, [214, 75, 70]],
@@ -422,7 +422,7 @@ const PRESSURE_STOPS: [number, [number, number, number]][] = [
 	[1036, [90, 140, 212]],
 	[1048, [28, 66, 170]],
 	[1058, [40, 30, 130]],
-	[1075, [20, 0, 55]],
+	[1075, [95, 70, 165]],
 ];
 
 function ramp(
@@ -462,16 +462,15 @@ const TEMPERATURE_STOPS: [number, [number, number, number]][] = [
 	[20, [245, 140, 45]],
 	[30, [210, 45, 45]],
 	[40, [115, 10, 50]],
-	[46, [50, 5, 25]],
+	[46, [200, 90, 150]],
 ];
-// flat bands of 5 degrees, covering everything from Arctic cold to Mediterranean heat
+// a smooth blend, every value its own shade, covering everything from Arctic cold to Mediterranean heat
 export const TEMP_BANDS = Array.from({ length: 17 }, (_, i) => -40 + i * 5);
-export const temperatureColor = (celsius: number) =>
-	ramp(TEMPERATURE_STOPS, Math.floor(celsius / 5) * 5 + 2.5);
+export const temperatureColor = (celsius: number) => ramp(TEMPERATURE_STOPS, celsius);
 // arrows over a surface that shows something else are greys, so no two legends share colours
 export const arrowColor = (metresPerSecond: number, upper = false): [number, number, number] => {
-	const grey = Math.round(190 * (1 - Math.min(1, metresPerSecond / (upper ? 60 : 30))));
-	return [grey, grey, grey];
+	const t = Math.min(1, metresPerSecond / (upper ? 60 : 30));
+	return [Math.round(255 - 175 * t), Math.round(255 - 165 * t), Math.round(255 - 150 * t)];
 };
 export const RAIN_LEVELS = [0.2, 1, 3, 7, 15, 30, 50, 80, 120];
 export const RAIN_COLORS: [number, number, number][] = [
@@ -483,7 +482,7 @@ export const RAIN_COLORS: [number, number, number][] = [
 	[240, 130, 30],
 	[215, 40, 40],
 	[105, 40, 25],
-	[30, 10, 5],
+	[150, 75, 45],
 ];
 export const SNOW_LEVELS = [0.1, 1, 5, 10, 20, 30, 50, 80, 120]; // cm
 export const SNOW_COLORS: [number, number, number][] = [
@@ -495,18 +494,22 @@ export const SNOW_COLORS: [number, number, number][] = [
 	[135, 30, 160],
 	[100, 20, 135],
 	[65, 10, 105],
-	[30, 0, 55],
+	[105, 60, 175],
 ];
 export const DRY_COLOR: [number, number, number] = [226, 229, 224];
+const blendLevels = (levels: number[], colors: [number, number, number][], value: number) =>
+	ramp(
+		levels.map((level, i) => [level, colors[i]] as [number, [number, number, number]]),
+		value,
+	);
+
 export function rainColor(mm: number, snowCm: number): [number, number, number] {
 	// 7 cm of snow hold about 10 mm of water: mostly snow is drawn by its depth
 	const snowy = snowCm / 0.7 > mm / 2;
 	const levels = snowy ? SNOW_LEVELS : RAIN_LEVELS;
 	const value = snowy ? snowCm : mm;
-	let band = -1;
-	while (band + 1 < levels.length && value >= levels[band + 1]) band += 1;
-	if (band < 0) return DRY_COLOR;
-	return (snowy ? SNOW_COLORS : RAIN_COLORS)[band];
+	if (value < levels[0]) return DRY_COLOR;
+	return blendLevels(levels, snowy ? SNOW_COLORS : RAIN_COLORS, value);
 }
 
 export type Particles = "dust" | "pm10" | "pm25";
@@ -523,13 +526,12 @@ export const AIR_COLORS: [number, number, number][] = [
 	[210, 85, 30],
 	[165, 40, 35],
 	[110, 20, 70],
-	[50, 10, 50],
+	[150, 55, 140],
 ];
 export function airColor(value: number, kind: Particles): [number, number, number] {
 	if (value < 0) return [150, 155, 160]; // no data
-	let band = -1;
-	while (band + 1 < AIR_COLORS.length && value >= AIR_LEVELS[kind][band + 1]) band += 1;
-	return band < 0 ? DRY_COLOR : AIR_COLORS[band];
+	if (value < AIR_LEVELS[kind][0]) return DRY_COLOR;
+	return blendLevels(AIR_LEVELS[kind], AIR_COLORS, value);
 }
 
 // The levels of the combined map. `iso` is what the lines and the relief show, `mid` its usual
@@ -607,8 +609,9 @@ export const SCALES: Record<"gust" | "waves" | "zero", Scale> = {
 	gust: {
 		title: "Ριπές ανέμου",
 		unit: "km/h",
-		levels: [30, 50, 65, 80, 90, 105, 120, 150, 180],
+		levels: [0, 30, 50, 65, 80, 90, 105, 120, 150, 180],
 		colors: [
+			[232, 242, 250],
 			[170, 215, 245],
 			[70, 165, 225],
 			[50, 170, 90],
@@ -617,7 +620,7 @@ export const SCALES: Record<"gust" | "waves" | "zero", Scale> = {
 			[215, 45, 40],
 			[150, 20, 120],
 			[70, 10, 70],
-			[25, 0, 30],
+			[190, 80, 190],
 		],
 	},
 	waves: {
@@ -633,15 +636,13 @@ export const SCALES: Record<"gust" | "waves" | "zero", Scale> = {
 			[240, 130, 30],
 			[215, 40, 40],
 			[110, 20, 110],
-			[40, 0, 50],
+			[175, 70, 180],
 		],
 	},
 };
 export const LAND_COLOR: [number, number, number] = [196, 190, 172];
 export function scaleColor(value: number, scale: Scale): [number, number, number] {
-	let band = -1;
-	while (band + 1 < scale.levels.length && value >= scale.levels[band + 1]) band += 1;
-	return band < 0 ? DRY_COLOR : scale.colors[band];
+	return blendLevels(scale.levels, scale.colors, value);
 }
 
 /** The wind scale of the map, and of its legend: speed in m/s, colour. */
@@ -654,7 +655,7 @@ export const WIND_STOPS: [number, [number, number, number]][] = [
 	[25, [225, 50, 50]],
 	[32, [170, 30, 140]],
 	[40, [100, 25, 130]],
-	[50, [50, 5, 70]],
+	[50, [185, 90, 200]],
 ];
 
 // upper-level winds are far stronger than surface ones: a wider scale (m/s)
@@ -667,7 +668,7 @@ export const UPPER_WIND_STOPS: typeof WIND_STOPS = [
 	[50, [225, 50, 50]],
 	[65, [170, 30, 140]],
 	[80, [100, 25, 130]],
-	[100, [50, 5, 70]],
+	[100, [185, 90, 200]],
 ];
 
 export const windColor = (metresPerSecond: number, upper = false) =>

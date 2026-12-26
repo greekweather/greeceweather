@@ -169,7 +169,7 @@ export class PressureScene {
 		ctx.save();
 		ctx.lineWidth = 2;
 		ctx.lineCap = "round";
-		ctx.strokeStyle = "rgba(10, 25, 45, 0.8)";
+		ctx.strokeStyle = "rgba(45, 65, 95, 0.85)";
 		for (let lat = 30; lat < 70; lat += 2) {
 			for (let lon = -28; lon < 58; lon += 2.5) {
 				const u = sample(this.waveU, lat, lon);
@@ -800,7 +800,9 @@ export class PressureScene {
 				alpha,
 			);
 			ctx.strokeStyle =
-				own || windSurface ? `rgba(10, 15, 25, ${alpha})` : `rgba(255, 255, 255, ${alpha * 0.9})`;
+				own || windSurface
+					? `rgba(45, 60, 80, ${alpha * 0.85})`
+					: `rgba(70, 85, 105, ${alpha * 0.9})`;
 			ctx.lineWidth = 4;
 			ctx.beginPath();
 			ctx.moveTo(tailX, tailY);
