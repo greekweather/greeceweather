@@ -213,7 +213,7 @@ export const LIMITS = {
 	polygonPoints: 60,
 } as const;
 
-export const DEFAULT_TITLE = "2026–2027 Named Storm Development Chances";
+export const DEFAULT_TITLE = "2026–2027 Ονοματοδοτούμενες Κακοκαιρίες";
 
 /** Corner of the map where the legend sits: top/bottom + left/right. */
 export type LegendPosition = "tr" | "tl" | "br" | "bl";

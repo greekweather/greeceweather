@@ -4,7 +4,7 @@ import { PressureMap3D } from "@/components/tools/PressureMap3D";
 import { ToolDisclaimer } from "@/components/tools/ToolDisclaimer";
 
 export const metadata: Metadata = {
-	title: "Υετός: είδος και ένταση · GreeceWeather",
+	title: "Υετός στην Ευρώπη: είδος και ένταση · GreeceWeather",
 	alternates: { canonical: "/tools/precip-type" },
 };
 
@@ -16,7 +16,7 @@ export default function PressureMapPage() {
 					<p className="eyebrow">
 						<Link href="/tools">ΕΡΓΑΛΕΙΑ</Link>
 					</p>
-					<h1>Υετός: είδος και ένταση (3D)</h1>
+					<h1>Υετός στην Ευρώπη: είδος και ένταση (3D)</h1>
 					<p>
 						Τι πέφτει και πόσο δυνατά, ώρα με την ώρα, όπως το δίνει το μοντέλο: διαφορετικό χρώμα
 						για κάθε είδος, πιο βαθύ όσο πιο έντονο.

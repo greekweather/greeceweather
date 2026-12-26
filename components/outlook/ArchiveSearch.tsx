@@ -57,7 +57,7 @@ export function ArchiveSearch({ items, latestId }: { items: ArchiveItem[]; lates
 						id="archive-query"
 						type="search"
 						value={query}
-						placeholder="π.χ. Οκτ 2026, 24/10, Named Storm…"
+						placeholder="π.χ. Οκτ 2026, 24/10, Κακοκαιρίες…"
 						onChange={(event) => {
 							setQuery(event.target.value);
 							setVisible(PAGE_SIZE);

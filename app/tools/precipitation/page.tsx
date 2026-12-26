@@ -4,7 +4,7 @@ import { PressureMap3D } from "@/components/tools/PressureMap3D";
 import { ToolDisclaimer } from "@/components/tools/ToolDisclaimer";
 
 export const metadata: Metadata = {
-	title: "Βροχή και χιόνι 3D · Εργαλεία · GreeceWeather",
+	title: "Βροχή και χιόνι στην Ευρώπη 3D · Εργαλεία · GreeceWeather",
 	alternates: { canonical: "/tools/precipitation" },
 };
 
@@ -16,7 +16,7 @@ export default function PressureMapPage() {
 					<p className="eyebrow">
 						<Link href="/tools">ΕΡΓΑΛΕΙΑ</Link>
 					</p>
-					<h1>Βροχή, χιόνι, πίεση και άνεμοι (3D)</h1>
+					<h1>Βροχή, χιόνι, πίεση και άνεμοι στην Ευρώπη (3D)</h1>
 					<p>
 						Συσσωρευμένος υετός ανά 3 ή 6 ώρες με κινούμενη πρόγνωση. Το ανάγλυφο και οι γραμμές
 						δείχνουν την πίεση, τα χρώματα τον υετό.
