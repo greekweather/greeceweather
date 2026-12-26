@@ -4,7 +4,7 @@ import { PressureMap3D } from "@/components/tools/PressureMap3D";
 import { ToolDisclaimer } from "@/components/tools/ToolDisclaimer";
 
 export const metadata: Metadata = {
-	title: "Κύματα στο Αιγαίο · Εργαλεία · GreeceWeather",
+	title: "Κύματα στην Ευρώπη · Εργαλεία · GreeceWeather",
 	alternates: { canonical: "/tools/waves" },
 };
 
@@ -16,11 +16,11 @@ export default function PressureMapPage() {
 					<p className="eyebrow">
 						<Link href="/tools">ΕΡΓΑΛΕΙΑ</Link>
 					</p>
-					<h1>Κύματα στο Αιγαίο (3D)</h1>
+					<h1>Κύματα στην Ευρώπη (3D)</h1>
 					<p>
 						Ύψος και κατεύθυνση κύματος με τον άνεμο στα 10 m. Τα χρώματα δείχνουν το ύψος, τα
-						σταθερά σημάδια προς τα πού πάει το κύμα και τα κινούμενα βέλη τον άνεμο. Κοντά σε
-						ακτές και νησιά η εικόνα είναι προσεγγιστική.
+						σταθερά σημάδια προς τα πού πάει το κύμα και τα κινούμενα βέλη τον άνεμο. Το πλέγμα
+						είναι αραιό: σε κλειστές θάλασσες, όπως το Αιγαίο, δείχνει μόνο τη γενική εικόνα.
 					</p>
 				</div>
 			</section>

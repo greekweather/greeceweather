@@ -9,8 +9,6 @@ import { levelOf } from "./pressure-grid";
 // is run four times a day, so the answer is kept for three hours.
 
 export const GRID = { lat0: 24, lat1: 72, lon0: -30, lon1: 60, step: 3 } as const;
-// the Aegean needs a far finer grid than Europe
-export const AEGEAN = { lat0: 34, lat1: 42, lon0: 19, lon1: 30, step: 0.5 } as const;
 type Grid = { lat0: number; lat1: number; lon0: number; lon1: number; step: number };
 const BATCH = 120; // points per request: a longer address would be too long
 const FRAMES = 17; // every 3 hours, for 48 hours
@@ -130,7 +128,7 @@ export async function buildPressureData(
 		| "l500"
 		| "l250" = "msl",
 ): Promise<PressureData> {
-	const grid: Grid = kind === "waves" ? AEGEAN : GRID;
+	const grid: Grid = GRID;
 	const points = gridPoints(grid);
 	const places: Place[] = [];
 	let model: string | null = kind === "zero" ? "gfs_seamless" : "ecmwf_ifs025";
@@ -439,7 +437,7 @@ async function fetchSea(
 		});
 	}
 
-	const cols = Math.round((AEGEAN.lon1 - AEGEAN.lon0) / AEGEAN.step) + 1;
+	const cols = Math.round((GRID.lon1 - GRID.lon0) / GRID.step) + 1;
 	for (const frame of sea.wave) {
 		const known = sea.land.map((land) => land === 0);
 		for (let pass = 0; pass < 6; pass += 1) {

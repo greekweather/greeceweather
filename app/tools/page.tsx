@@ -20,7 +20,7 @@ const TOOLS = [
 	},
 	{
 		href: "/tools/waves",
-		title: "Κύματα στο Αιγαίο (3D)",
+		title: "Κύματα στην Ευρώπη (3D)",
 		text: "Ύψος και κατεύθυνση κύματος με τον άνεμο στα 10 m.",
 		uses: ["Πρόγνωση 48 ωρών", "Άνεμοι"],
 		icon: <MapIcon size={34} />,
@@ -29,13 +29,6 @@ const TOOLS = [
 		href: "/tools/gusts",
 		title: "Ανεμοθύελλες και ριπές (3D)",
 		text: "Οι ισχυρότερες ριπές του ανέμου στα 10 m, μαζί με την πίεση.",
-		uses: ["Πρόγνωση 48 ωρών", "Άνεμοι"],
-		icon: <MapIcon size={34} />,
-	},
-	{
-		href: "/tools/jet",
-		title: "Jet stream στα 250 hPa (3D)",
-		text: "Η ταχύτητα του αεροχειμάρρου ψηλά στην ατμόσφαιρα, με την πίεση στη στάθμη της θάλασσας σε H και L.",
 		uses: ["Πρόγνωση 48 ωρών", "Άνεμοι"],
 		icon: <MapIcon size={34} />,
 	},
@@ -99,7 +92,7 @@ const TOOLS = [
 
 const GROUPS = [
 	{ id: "maps", title: "Χάρτης καιρού", tools: ["map"] },
-	{ id: "wind", title: "Άνεμος και θάλασσα", tools: ["gusts", "waves", "jet"] },
+	{ id: "wind", title: "Άνεμος και θάλασσα", tools: ["gusts", "waves"] },
 	{ id: "snow", title: "Χιόνι και ψύχος", tools: ["snow-level", "snow-map", "freezing-level"] },
 	{ id: "storm", title: "Καταιγίδες", tools: ["storm"] },
 	{ id: "air", title: "Ποιότητα αέρα", tools: ["dust"] },

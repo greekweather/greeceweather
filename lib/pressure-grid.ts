@@ -452,22 +452,28 @@ function ramp(
 export const pressureColor = (hPa: number) => ramp(PRESSURE_STOPS, hPa);
 
 const TEMPERATURE_STOPS: [number, [number, number, number]][] = [
-	[-30, [110, 40, 150]],
-	[-22, [70, 60, 175]],
-	[-14, [35, 105, 200]],
-	[-6, [60, 175, 220]],
-	[-2, [175, 225, 240]],
-	[2, [190, 230, 165]],
-	[6, [245, 230, 100]],
-	[14, [245, 155, 50]],
-	[22, [220, 65, 45]],
-	[30, [130, 20, 50]],
+	[-40, [235, 220, 245]],
+	[-30, [125, 50, 165]],
+	[-20, [65, 65, 180]],
+	[-10, [40, 130, 215]],
+	[-2, [165, 220, 240]],
+	[3, [195, 230, 165]],
+	[10, [245, 230, 100]],
+	[20, [245, 140, 45]],
+	[30, [210, 45, 45]],
+	[40, [115, 10, 50]],
+	[46, [50, 5, 25]],
 ];
-// flat bands of 4 degrees are far easier to read than a smooth blend
+// flat bands of 5 degrees, covering everything from Arctic cold to Mediterranean heat
+export const TEMP_BANDS = Array.from({ length: 17 }, (_, i) => -40 + i * 5);
 export const temperatureColor = (celsius: number) =>
-	ramp(TEMPERATURE_STOPS, Math.floor(celsius / 4) * 4 + 2);
-
-export const RAIN_LEVELS = [0.2, 1, 3, 7, 15, 30, 50, 80];
+	ramp(TEMPERATURE_STOPS, Math.floor(celsius / 5) * 5 + 2.5);
+// arrows over a surface that shows something else are greys, so no two legends share colours
+export const arrowColor = (metresPerSecond: number, upper = false): [number, number, number] => {
+	const grey = Math.round(190 * (1 - Math.min(1, metresPerSecond / (upper ? 60 : 30))));
+	return [grey, grey, grey];
+};
+export const RAIN_LEVELS = [0.2, 1, 3, 7, 15, 30, 50, 80, 120];
 export const RAIN_COLORS: [number, number, number][] = [
 	[170, 215, 245],
 	[90, 170, 235],
@@ -477,8 +483,9 @@ export const RAIN_COLORS: [number, number, number][] = [
 	[240, 130, 30],
 	[215, 40, 40],
 	[105, 40, 25],
+	[30, 10, 5],
 ];
-export const SNOW_LEVELS = [0.1, 1, 5, 10, 20, 30, 50, 80]; // cm
+export const SNOW_LEVELS = [0.1, 1, 5, 10, 20, 30, 50, 80, 120]; // cm
 export const SNOW_COLORS: [number, number, number][] = [
 	[255, 214, 240],
 	[250, 170, 225],
@@ -488,6 +495,7 @@ export const SNOW_COLORS: [number, number, number][] = [
 	[135, 30, 160],
 	[100, 20, 135],
 	[65, 10, 105],
+	[30, 0, 55],
 ];
 export const DRY_COLOR: [number, number, number] = [226, 229, 224];
 export function rainColor(mm: number, snowCm: number): [number, number, number] {
@@ -577,11 +585,29 @@ export type Scale = {
 	unit: string;
 	title: string;
 };
-export const SCALES: Record<"gust" | "jet" | "waves", Scale> = {
+export const SCALES: Record<"gust" | "waves" | "zero", Scale> = {
+	zero: {
+		title: "Ύψος ισόθερμης 0 °C",
+		unit: "m",
+		levels: [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50], // hundreds
+		colors: [
+			[95, 40, 140],
+			[60, 70, 180],
+			[40, 120, 210],
+			[60, 175, 220],
+			[150, 220, 230],
+			[180, 225, 150],
+			[245, 230, 100],
+			[245, 175, 55],
+			[230, 105, 45],
+			[200, 40, 45],
+			[110, 10, 40],
+		],
+	},
 	gust: {
 		title: "Ριπές ανέμου",
 		unit: "km/h",
-		levels: [30, 50, 65, 80, 90, 105, 120, 150],
+		levels: [30, 50, 65, 80, 90, 105, 120, 150, 180],
 		colors: [
 			[170, 215, 245],
 			[70, 165, 225],
@@ -591,26 +617,13 @@ export const SCALES: Record<"gust" | "jet" | "waves", Scale> = {
 			[215, 45, 40],
 			[150, 20, 120],
 			[70, 10, 70],
-		],
-	},
-	jet: {
-		title: "Άνεμος στα 250 hPa",
-		unit: "km/h",
-		levels: [90, 130, 170, 210, 250, 290, 330],
-		colors: [
-			[180, 220, 245],
-			[90, 170, 235],
-			[40, 165, 80],
-			[245, 210, 40],
-			[240, 130, 30],
-			[215, 40, 40],
-			[130, 20, 130],
+			[25, 0, 30],
 		],
 	},
 	waves: {
 		title: "Ύψος κύματος",
 		unit: "m",
-		levels: [0, 0.5, 1, 1.5, 2.5, 4, 6, 9],
+		levels: [0, 0.5, 1, 1.5, 2.5, 4, 6, 9, 14],
 		colors: [
 			[205, 235, 250],
 			[140, 205, 240],
@@ -620,6 +633,7 @@ export const SCALES: Record<"gust" | "jet" | "waves", Scale> = {
 			[240, 130, 30],
 			[215, 40, 40],
 			[110, 20, 110],
+			[40, 0, 50],
 		],
 	},
 };
@@ -640,6 +654,7 @@ export const WIND_STOPS: [number, [number, number, number]][] = [
 	[25, [225, 50, 50]],
 	[32, [170, 30, 140]],
 	[40, [100, 25, 130]],
+	[50, [50, 5, 70]],
 ];
 
 // upper-level winds are far stronger than surface ones: a wider scale (m/s)
@@ -652,6 +667,7 @@ export const UPPER_WIND_STOPS: typeof WIND_STOPS = [
 	[50, [225, 50, 50]],
 	[65, [170, 30, 140]],
 	[80, [100, 25, 130]],
+	[100, [50, 5, 70]],
 ];
 
 export const windColor = (metresPerSecond: number, upper = false) =>
@@ -738,4 +754,23 @@ export function formatFrame(unixSeconds: number): string {
 		minute: "2-digit",
 		hourCycle: "h23",
 	}).format(new Date(unixSeconds * 1000));
+}
+
+/** the outlines of the countries, to paint land over a sea map */
+export function topoRings(topo: {
+	arcs: [number, number][][];
+	transform?: { scale: [number, number]; translate: [number, number] };
+	objects: Record<string, { geometries?: { type: string; arcs: number[][] | number[][][] }[] }>;
+}): [number, number][][] {
+	const arcs = topoArcs(topo);
+	const ring = (ids: number[]) =>
+		ids.flatMap((id) => (id < 0 ? [...arcs[~id]].reverse() : arcs[id]));
+
+	return Object.values(topo.objects)
+		.flatMap((object) => object.geometries ?? [])
+		.flatMap((shape) =>
+			shape.type === "Polygon"
+				? (shape.arcs as number[][]).map(ring)
+				: (shape.arcs as number[][][]).flat().map(ring),
+		);
 }

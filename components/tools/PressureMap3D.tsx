@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
 	AIR_COLORS,
 	AIR_LEVELS,
+	arrowColor,
 	type Center,
 	formatFrame,
 	levelOf,
@@ -16,8 +17,10 @@ import {
 	SCALES,
 	SNOW_COLORS,
 	SNOW_LEVELS,
+	TEMP_BANDS,
 	temperatureColor,
 	topoArcs,
+	topoRings,
 	UPPER_WIND_STOPS,
 	WIND_STOPS,
 } from "@/lib/pressure-grid";
@@ -39,6 +42,30 @@ function positionOf(times: number[], unix: number): number {
 
 const degrees = (value: number, positive: string, negative: string) =>
 	`${Math.abs(Math.round(value))}°${value >= 0 ? positive : negative}`;
+
+function Legend({
+	title,
+	levels,
+	colors,
+}: {
+	title: string;
+	levels: readonly number[];
+	colors: readonly (readonly number[])[];
+}) {
+	return (
+		<div className="pmap-legend">
+			<h3>{title}</h3>
+			<ul>
+				{levels.map((level, i) => (
+					<li key={level}>
+						<i style={{ background: `rgb(${colors[i].join(",")})` }} />
+						<span>{i === levels.length - 1 ? `${level}+` : `${level} έως ${levels[i + 1]}`}</span>
+					</li>
+				))}
+			</ul>
+		</div>
+	);
+}
 
 export function PressureMap3D({
 	variable = "msl",
@@ -67,7 +94,10 @@ export function PressureMap3D({
 	const dust = variable === "dust";
 	const chosen = levelOf(variable);
 	const own =
-		variable === "gust" || variable === "jet" || variable === "waves" ? SCALES[variable] : null;
+		variable === "gust" || variable === "waves" || variable === "zero" ? SCALES[variable] : null;
+	const windStops = ["msl", "sfc", "rain", "gust", "waves"].includes(variable)
+		? WIND_STOPS
+		: UPPER_WIND_STOPS;
 	const [particles, setParticles] = useState<Particles>("dust");
 	const [hours, setHours] = useState<3 | 6>(3);
 	const unit = t850 ? "°C" : z500 ? "dam" : zero ? "×100 m" : "hPa";
@@ -120,10 +150,7 @@ export function PressureMap3D({
 				const keep = first ? null : scene.time;
 
 				scene.variable = variable;
-				if (first && variable === "waves") {
-					scene.layers.isobars = false;
-					scene.reset("3d");
-				}
+				if (first && variable === "waves") scene.layers.isobars = false;
 				scene.setData(next);
 				scene.t = positionOf(next.times, keep ?? Date.now() / 1000);
 				loadedAt.current = Date.now();
@@ -168,6 +195,7 @@ export function PressureMap3D({
 				if (cancelled || !topo?.arcs) return;
 
 				scene.setBorders(topoArcs(topo));
+				scene.rings = variable === "waves" ? topoRings(topo) : [];
 				redraw();
 			})
 			.catch(() => {});
@@ -586,35 +614,53 @@ export function PressureMap3D({
 					)}
 
 					<div className="pmap-legends">
+						{own && (
+							<Legend
+								title={`${own.title} (${own.unit})`}
+								levels={own.levels.map((level) => (zero ? level * 100 : level))}
+								colors={own.colors}
+							/>
+						)}
+						{dust && (
+							<Legend
+								title={`${particles === "dust" ? "Σκόνη" : particles === "pm10" ? "PM10" : "PM2.5"} (µg/m³)`}
+								levels={AIR_LEVELS[particles]}
+								colors={AIR_COLORS}
+							/>
+						)}
+						{rain && (
+							<>
+								<Legend
+									title={`Βροχή ανά ${hours} ώρες (mm)`}
+									levels={RAIN_LEVELS}
+									colors={RAIN_COLORS}
+								/>
+								<Legend
+									title={`Χιόνι ανά ${hours} ώρες (cm)`}
+									levels={SNOW_LEVELS}
+									colors={SNOW_COLORS}
+								/>
+							</>
+						)}
 						{chosen && show.temp && (
-							<div className="pmap-legend">
-								<h3>Θερμοκρασία (°C)</h3>
-								<ul>
-									{[-30, -22, -14, -6, -2, 2, 6, 14, 22, 30].map((stop) => (
-										<li key={stop}>
-											<i style={{ background: rgb(temperatureColor(stop)) }} />
-											<span>{stop - chosen.shift}°</span>
-										</li>
-									))}
-								</ul>
-							</div>
+							<Legend
+								title="Θερμοκρασία (°C)"
+								levels={TEMP_BANDS.map((band) => band - chosen.shift)}
+								colors={TEMP_BANDS.map((band) => temperatureColor(band))}
+							/>
 						)}
-						{chosen && show.wind && (
-							<div className="pmap-legend">
-								<h3>Άνεμος (km/h)</h3>
-								<ul>
-									{(variable === "sfc" ? WIND_STOPS : UPPER_WIND_STOPS).map(([speed, color]) => (
-										<li key={speed}>
-											<i style={{ background: rgb(color) }} />
-											<span>{Math.round(speed * 3.6)}</span>
-										</li>
-									))}
-								</ul>
-							</div>
+						{!zero && variable !== "gust" && (!chosen || show.wind) && (
+							<Legend
+								title={chosen && !show.temp ? "Ταχύτητα ανέμου (km/h)" : "Βέλη ανέμου (km/h)"}
+								levels={windStops.map(([speed]) => Math.round(speed * 3.6))}
+								colors={windStops.map(([speed, color]) =>
+									chosen && !show.temp ? color : arrowColor(speed, windStops === UPPER_WIND_STOPS),
+								)}
+							/>
 						)}
-						{chosen && show.pressure && (
+						{!zero && variable !== "waves" && (!chosen || show.pressure) && (
 							<div className="pmap-legend">
-								<h3>{chosen.lines}</h3>
+								<h3>{chosen ? chosen.lines : "Ισοβαρείς (hPa)"}</h3>
 								<p className="pmap-marks">
 									<span style={{ color: HIGH_COLOR }}>
 										<b>H</b> υψηλή πίεση
@@ -623,175 +669,6 @@ export function PressureMap3D({
 										<b>L</b> χαμηλή πίεση
 									</span>
 								</p>
-							</div>
-						)}
-						{own && (
-							<div className="pmap-legend">
-								<h3>
-									{own.title} ({own.unit})
-								</h3>
-								<ul>
-									{own.levels.map((level, i) => (
-										<li key={level}>
-											<i style={{ background: rgb(own.colors[i]) }} />
-											<span>
-												{i === own.levels.length - 1
-													? `${level}+`
-													: `${level}–${own.levels[i + 1]}`}
-											</span>
-										</li>
-									))}
-								</ul>
-							</div>
-						)}
-						{dust && (
-							<div className="pmap-legend">
-								<h3>
-									{particles === "dust" ? "Σκόνη" : particles === "pm10" ? "PM10" : "PM2.5"}{" "}
-									(µg/m³)
-								</h3>
-								<ul>
-									{AIR_LEVELS[particles].map((level, i) => (
-										<li key={level}>
-											<i style={{ background: rgb(AIR_COLORS[i]) }} />
-											<span>
-												{i === AIR_COLORS.length - 1
-													? `${level}+`
-													: `${level}–${AIR_LEVELS[particles][i + 1]}`}
-											</span>
-										</li>
-									))}
-								</ul>
-							</div>
-						)}
-						{rain &&
-							(
-								[
-									["Βροχή", "mm", RAIN_LEVELS, RAIN_COLORS],
-									["Χιόνι", "cm", SNOW_LEVELS, SNOW_COLORS],
-								] as const
-							).map(([name, unit, levels, colors]) => (
-								<div className="pmap-legend" key={name}>
-									<h3>
-										{name} ανά {hours} ώρες
-									</h3>
-									<ul>
-										{levels.map((level, i) => (
-											<li key={level}>
-												<i style={{ background: rgb(colors[i]) }} />
-												<span>
-													{i === levels.length - 1 ? `${level}+` : `${level}–${levels[i + 1]}`}{" "}
-													{unit}
-												</span>
-											</li>
-										))}
-									</ul>
-								</div>
-							))}
-						{!chosen && variable !== "gust" && variable !== "jet" && (
-							<div className="pmap-legend">
-								<h3>
-									Ένταση ανέμου στα{" "}
-									{t850
-										? "850 hPa"
-										: z500
-											? "500 hPa"
-											: zero
-												? "700 hPa"
-												: dust
-													? "850 hPa"
-													: "10 m"}
-								</h3>
-								<ul>
-									{(variable === "msl" || rain || variable === "waves"
-										? WIND_STOPS
-										: UPPER_WIND_STOPS
-									).map(([speed, color], index, stops) => {
-										const next = stops[index + 1]?.[0];
-
-										return (
-											<li key={speed}>
-												<i style={{ background: rgb(color) }} />
-												<span>
-													{next === undefined ? `${speed}+` : `${speed}–${next}`} m/s
-													<small>
-														{" "}
-														·{" "}
-														{next === undefined
-															? `${Math.round(speed * 3.6)}+`
-															: `${Math.round(speed * 3.6)}–${Math.round(next * 3.6)}`}{" "}
-														km/h
-													</small>
-												</span>
-											</li>
-										);
-									})}
-								</ul>
-								<p className="tool-muted">
-									Όσο πιο γρήγορα κινείται ένα βέλος και όσο πιο έντονο είναι το χρώμα του, τόσο
-									ισχυρότερος ο άνεμος.
-								</p>
-							</div>
-						)}
-
-						{!rain && !dust && !own && !chosen && (
-							<div className="pmap-legend">
-								<h3>
-									{t850
-										? "Θερμοκρασία στα 850 hPa"
-										: zero
-											? "Ύψος της ισόθερμης 0 °C"
-											: z500
-												? "Ύψος της στάθμης των 500 hPa"
-												: "Πίεση στη στάθμη της θάλασσας"}
-								</h3>
-								<div
-									className="pmap-bar-colors"
-									style={{
-										background: `linear-gradient(90deg, ${(zero
-											? [0, 6, 12, 18, 24, 30, 36, 42, 48]
-											: z500
-												? [500, 516, 532, 552, 564, 576, 592]
-												: t850
-													? [-30, -22, -14, -6, -2, 2, 6, 14, 22, 30]
-													: [910, 940, 975, 1013, 1035, 1055, 1075]
-										)
-											.map((p) =>
-												rgb(
-													zero
-														? temperatureColor((p - 24) * 1.2)
-														: z500
-															? temperatureColor((p - 552) * 0.7)
-															: (t850 ? temperatureColor : pressureColor)(p),
-												),
-											)
-											.join(",")})`,
-									}}
-								/>
-								<div className="pmap-bar-scale">
-									<span>{zero ? "0 m" : t850 ? "−30" : z500 ? 500 : 910}</span>
-									<span>{zero ? "2400 m" : t850 ? 0 : z500 ? 552 : 1013}</span>
-									<span>{zero ? "4800 m" : t850 ? "30 °C" : z500 ? "592 dam" : "1075 hPa"}</span>
-								</div>
-								<p className="tool-muted">
-									{zero
-										? "Όσο χαμηλότερα η ισόθερμη 0 °C, τόσο ψυχρότερη η ατμόσφαιρα. Το χιόνι φτάνει συνήθως μερικές εκατοντάδες μέτρα κάτω από αυτήν. Οι γραμμές είναι σε εκατοντάδες μέτρα."
-										: z500
-											? "Τα αυλάκια (κοιλάδες του ανάγλυφου) φέρνουν ψυχρό αέρα προς τα νότια, ενώ οι κορυφογραμμές (ράχες) θερμότερο και σταθερότερο καιρό."
-											: t850
-												? "Οι ψυχρές εισβολές φαίνονται ως μπλε κοιλάδες και οι θερμές ως κόκκινοι λόφοι. Οι αριθμοί στις γραμμές είναι η θερμοκρασία σε °C."
-												: "Οι χαμηλές είναι βαθουλώματα και οι υψηλές λόφοι: όσο χαμηλότερη η πίεση, τόσο βαθύτερο το βαθούλωμα. Οι αριθμοί πάνω στις γραμμές είναι η πίεση σε hPa."}
-								</p>
-								{!zero && (
-									<p className="pmap-marks">
-										<span style={{ color: HIGH_COLOR }}>
-											<b>{"H"}</b> {"υψηλή πίεση"}
-										</span>
-										<span style={{ color: LOW_COLOR }}>
-											<b>{"L"}</b> {"χαμηλή πίεση"}
-										</span>
-									</p>
-								)}
 							</div>
 						)}
 					</div>

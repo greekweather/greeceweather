@@ -51,10 +51,10 @@ export default async function HomePage() {
 					<h1>
 						Ο καιρός, χωρίς υπερβολές και{" "}
 						<a
-							href="https://www.lexilogia.gr/threads/%CE%B5%CE%BD%CF%84%CF%85%CF%80%CF%89%CF%83%CE%B9%CE%BF%CE%B8%CE%B7%CF%81%CE%AF%CE%B1-%CE%BA%CE%B1%CE%B9-%CE%B5%CE%BD%CF%84%CF%85%CF%80%CF%89%CF%83%CE%B9%CE%BF%CE%B8%CE%B7%CF%81%CE%B9%CE%BA%CF%8C%CF%82.17172/"
+							href="https://christikolexiko.academyofathens.gr/index.php?catid=2&id=2&option=com_content&pageS=873&view=article"
 							target="_blank"
 							rel="noopener noreferrer"
-							title="Τι σημαίνει εντυπωσιοθηρία"
+							title="Εντυπωσιοθηρία: η διαρκής επιδίωξη εντυπώσεων"
 							style={{
 								color: "inherit",
 								textDecoration: "underline dotted",
