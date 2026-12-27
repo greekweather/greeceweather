@@ -2,7 +2,7 @@ import { FONT } from "@/components/outlook/parts";
 import { LAND_PATH } from "@/lib/outlook/basemap";
 import { toUnits } from "@/lib/outlook/geo";
 import { type Area, type Kind, LEVELS } from "@/lib/severe";
-import { CATEGORY_LINES, LEGEND } from "@/lib/severe-text";
+import { CATEGORY_LINES, LEGEND, SEVERE_NOTE } from "@/lib/severe-text";
 
 const LEGEND_W = 250;
 
@@ -12,7 +12,7 @@ export function SevereMap({ area, kind, label }: { area?: Area; kind: Kind; labe
 	const [right, bottom] = toUnits(43, 34);
 	const width = right - left;
 	const height = bottom - top;
-	const scale = height / 460;
+	const scale = height / 500;
 	const legend = LEGEND[kind];
 	const levels = LEVELS[kind];
 	let y = 54;
@@ -93,7 +93,7 @@ export function SevereMap({ area, kind, label }: { area?: Area; kind: Kind; labe
 				/>
 			</g>
 			<g transform={`translate(${right} ${top}) scale(${scale})`}>
-				<rect width={LEGEND_W} height={460} fill="#fff" stroke="#16324f" />
+				<rect width={LEGEND_W} height={500} fill="#fff" stroke="#16324f" />
 				<text x={10} y={18} fontSize={11} fontWeight={700} fill="#a8261c">
 					ΜΗ ΕΠΙΣΗΜΟΣ ΧΑΡΤΗΣ
 				</text>
@@ -113,6 +113,7 @@ export function SevereMap({ area, kind, label }: { area?: Area; kind: Kind; labe
 						{lines(legend.hatch, 48, y + 16, 10.5)}
 					</g>
 				)}
+				{kind === "cat" && lines(SEVERE_NOTE, 10, 418, 10)}
 			</g>
 		</svg>
 	);

@@ -13,7 +13,7 @@ LEVELS = [850, 700, 500]
 MODELS = ["icon", "ecmwf", "gfs"]
 # the models download at the same time, but GRIB decoding is done by one thread at a time
 GRIB = threading.Lock()
-FIELDS = ["cape", "cin", "tp", "2t", "2d", "u10", "v10", "t700", "t500"] + [f"{c}{l}" for c in "uv" for l in LEVELS]
+FIELDS = ["cape", "cin", "tp", "cp", "2t", "2d", "u10", "v10", "t700", "t500"] + [f"{c}{l}" for c in "uv" for l in LEVELS]
 
 now = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=8)
 RUN = now.replace(hour=12 if now.hour >= 12 else 0, minute=0, second=0, microsecond=0)
@@ -61,7 +61,7 @@ def messages(path):
 
 def field_of(gid):
     name, level = ec.codes_get(gid, "shortName"), ec.codes_get(gid, "level")
-    name = {"10u": "u10", "10v": "v10", "mucape": "cape"}.get(name, name)
+    name = {"10u": "u10", "10v": "v10", "mucape": "cape", "acpcp": "cp"}.get(name, name)
     return f"{name}{level}" if name in ("u", "v", "t") else name
 
 def unit_vectors(lat, lon):
@@ -95,7 +95,7 @@ def icon():
     lat, lon = np.meshgrid(LATS, LONS, indexing="ij")
     nearest = cKDTree(unit_vectors(clat, clon)).query(unit_vectors(lat.ravel(), lon.ravel()))[1]
 
-    single = {"cape": "CAPE_ML", "cin": "CIN_ML", "tp": "TOT_PREC", "2t": "T_2M", "2d": "TD_2M", "u10": "U_10M", "v10": "V_10M"}
+    single = {"cape": "CAPE_ML", "cin": "CIN_ML", "tp": "TOT_PREC", "cp": "RAIN_CON", "2t": "T_2M", "2d": "TD_2M", "u10": "U_10M", "v10": "V_10M"}
     jobs = [(field, step) for step in STEPS if step <= 120 for field in FIELDS]
 
     def job(item):
@@ -121,7 +121,7 @@ def ecmwf():
                     put(field, "ecmwf", ec.codes_get(gid, "endStep"), gid)
 
 def gfs():
-    names = "CAPE CIN APCP TMP DPT UGRD VGRD".split()
+    names = "CAPE CIN APCP ACPCP TMP DPT UGRD VGRD".split()
     levels = "surface 2_m_above_ground 10_m_above_ground 850_mb 700_mb 500_mb".split()
     query = "".join(f"&var_{n}=on" for n in names) + "".join(f"&lev_{l}=on" for l in levels)
     for step in STEPS:
@@ -137,7 +137,7 @@ def gfs():
             for gid in messages("gfs.grib2"):
                 field = field_of(gid)
                 # precipitation: only the total since the start of the run
-                if field in data and (field != "tp" or ec.codes_get(gid, "startStep") == 0):
+                if field in data and (field not in ("tp", "cp") or ec.codes_get(gid, "startStep") == 0):
                     put(field, "gfs", step, gid)
         time.sleep(1)
 
@@ -160,15 +160,16 @@ if len(ready) < 2:
 for field in ("2t", "2d", "t700", "t500"):
     data[field] -= 273.15
 data["tp"][MODELS.index("ecmwf")] *= 1000
-data["tp"][:, :, 1:] = np.maximum(np.diff(data["tp"], axis=2), 0)
-data["tp"][:, :, 0] = 0
+for field in ("tp", "cp"):
+    data[field][:, :, 1:] = np.maximum(np.diff(data[field], axis=2), 0)
+    data[field][:, :, 0] = 0
 
 def polar(level):
     u, v = data[f"u{level}"], data[f"v{level}"]
     return [np.hypot(u, v), (270 - np.degrees(np.arctan2(v, u))) % 360]
 
 out = [data["cape"], data["cin"], data["tp"], data["2t"], data["2d"], *polar("10"), *polar("850")]
-out += [data["t700"], data["t500"], *polar("700"), *polar("500")]
+out += [data["t700"], data["t500"], *polar("700"), *polar("500"), data["cp"]]
 # order must match VARS in lib/severe.ts
 np.stack(out).astype("float32").tofile("severe.bin")
 json.dump({"times": [int(RUN.timestamp()) + 3600 * s for s in STEPS]}, open("severe.json", "w"))

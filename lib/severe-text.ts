@@ -45,6 +45,16 @@ export const CATEGORY_LINES = [
 	["Σφοδρά φαινόμενα", "σε μεγάλη έκταση"],
 ];
 
+/** Printed at the foot of the general map's legend. */
+export const SEVERE_NOTE = [
+	"«Επικίνδυνο» θεωρείται χαλάζι από 2 cm,",
+	"ριπή από 90 km/h, βροχή από 60 mm/3ωρο",
+	"ή ανεμοστρόβιλος. Η διαγράμμιση δείχνει",
+	"πιθανότητα για σφοδρά φαινόμενα (χαλάζι",
+	"από 5 cm, ριπές από 119 km/h ή",
+	"ανεμοστρόβιλος F2+).",
+];
+
 const within = "σε απόσταση έως 40 km από ένα σημείο";
 
 /** What the colours and the hatching of each map stand for, in lines. */
@@ -56,7 +66,13 @@ export const LEGEND: Record<Kind, { title: string; about: string[]; hatch: strin
 	},
 	any: {
 		title: "ΕΠΙΚΙΝΔΥΝΑ ΦΑΙΝΟΜΕΝΑ",
-		about: ["Πιθανότητα για χαλάζι, ριπή ή", "ανεμοστρόβιλο", within],
+		about: [
+			"Πιθανότητα για χαλάζι από 2 cm,",
+			"ριπή ανέμου από 90 km/h",
+			"ανεμοστρόβιλο ή καταιγίδα με",
+			"ακραία βροχή",
+			within,
+		],
 		hatch: ["Πιθανά σφοδρά φαινόμενα"],
 	},
 	tornado: {
@@ -66,7 +82,7 @@ export const LEGEND: Record<Kind, { title: string; about: string[]; hatch: strin
 	},
 	wind: {
 		title: "ΑΝΕΜΟΙ",
-		about: ["Πιθανότητα ριπής από 90 km/h", within],
+		about: ["Πιθανότητα ριπής ανέμου από 90 km/h", within],
 		hatch: ["Πιθανές σφοδρές ριπές", "(από 119 km/h)"],
 	},
 	hail: {

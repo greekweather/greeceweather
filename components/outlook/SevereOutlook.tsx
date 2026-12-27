@@ -36,7 +36,14 @@ export function SevereOutlook({
 	}
 
 	const index = [1, 2, 3, 4, 5].includes(Number(day)) ? Number(day) - 1 : 0;
-	const kind = kindsFor(index).find((k) => k === wanted) ?? kindsFor(index)[0];
+	// the chosen hazard stays when the day changes; where a day lacks it, the closest map is shown
+	const chosen = (Object.keys(NAMES) as Kind[]).find((k) => k === wanted) ?? "cat";
+	const available = kindsFor(index);
+	const kind = available.includes(chosen)
+		? chosen
+		: chosen !== "cat" && available.includes("any")
+			? "any"
+			: available[0];
 	const keep = date ? `&date=${date}` : "";
 	const start = outlook.start * 1000 + index * 86400000;
 	const button = (active: boolean) => (active ? "button" : "button secondary");
@@ -53,7 +60,7 @@ export function SevereOutlook({
 				{[0, 1, 2, 3, 4].map((d) => (
 					<Link
 						className={button(d === index)}
-						href={`?day=${d + 1}${keep}`}
+						href={`?day=${d + 1}&kind=${chosen}${keep}`}
 						scroll={false}
 						key={d}
 					>

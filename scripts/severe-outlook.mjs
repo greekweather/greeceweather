@@ -20,6 +20,7 @@ const VARS = [
 	"wind_direction_700hPa",
 	"wind_speed_500hPa",
 	"wind_direction_500hPa",
+	"convective_precipitation",
 ];
 const MODELS = ["icon_seamless", "ecmwf_ifs025", "gfs_seamless"];
 

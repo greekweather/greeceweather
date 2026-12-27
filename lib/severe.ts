@@ -332,6 +332,44 @@ function category(storm: number, tornado: number, wind: number, hail: number, si
 type ToUnits = (lon: number, lat: number) => readonly [number, number];
 
 /** Computes the map from the model data of every grid point and returns the drawn areas. */
+// how far (km) a model storm may really be from where the model has it, for days 1–5
+const REACH = [40, 60, 80, 110, 140];
+
+/**
+ * Each point takes the highest value found around it. Within the reach the value counts in full;
+ * further out it fades, so the areas get wider edges but their peaks do not change.
+ */
+export function spread(values: number[], reach: number, fade = true): number[] {
+	const kmLat = 111 * STEP;
+	const limit = fade ? reach * 2 : reach;
+	const out = values.slice();
+	for (let r = 0; r < ROWS; r++) {
+		const kmLon = kmLat * Math.cos(((LAT0 + r * STEP) * Math.PI) / 180);
+		const around: [number, number, number][] = [];
+		for (let dr = -Math.floor(limit / kmLat); dr <= limit / kmLat; dr++) {
+			for (let dc = -Math.floor(limit / kmLon); dc <= limit / kmLon; dc++) {
+				const km = Math.hypot(dr * kmLat, dc * kmLon);
+				if (km > limit) continue;
+				const beyond = Math.max(0, km - reach) / (0.6 * reach);
+				around.push([dr, dc, Math.exp(-beyond * beyond)]);
+			}
+		}
+		// from each point with a signal outwards
+		for (let c = 0; c < COLS; c++) {
+			const value = values[r * COLS + c];
+			if (value <= 0) continue;
+			for (const [dr, dc, weight] of around) {
+				const row = r + dr;
+				const col = c + dc;
+				if (row < 0 || row >= ROWS || col < 0 || col >= COLS) continue;
+				const n = row * COLS + col;
+				out[n] = Math.max(out[n], value * weight);
+			}
+		}
+	}
+	return out;
+}
+
 export function build(hourly: Hourly[], toUnits: ToUnits): Outlook {
 	// days run from 09Z to 09Z; day 1 is today's from the 08:17 run onwards
 	const start = Math.floor((Date.now() / 1000 - 8 * 3600) / 86400) * 86400 + 9 * 3600;
@@ -354,31 +392,85 @@ export function build(hourly: Hourly[], toUnits: ToUnits): Outlook {
 			wind: [],
 			hail: [],
 		};
+		// 1: what the models give at each point itself
+		const empty = () => new Array<number>(COLS * ROWS).fill(0);
+		const raw = {
+			storm: empty(),
+			tornado: empty(),
+			wind: empty(),
+			hail: empty(),
+			rain: empty(),
+			flood: empty(),
+		};
+		const flags = { tornado: empty(), wind: empty(), hail: empty() };
+		const from = start + day * 86400;
 		for (const [n, h] of hourly.entries()) {
-			const max = { storm: 0, tornado: 0, wind: 0, hail: 0 };
-			const strong = { tornado: false, wind: false, hail: false };
+			let before = 0;
 			h.time.forEach((time, i) => {
-				if (time < start + day * 86400 || time >= start + (day + 1) * 86400) return;
+				if (time < from || time >= from + 86400) return;
 				const now = risk(h, i, boundaryAt(hourly, n, i));
-				for (const key of Object.keys(max) as (keyof typeof max)[]) {
-					max[key] = Math.max(max[key], now[key]);
+				// heavy rain counts for thunderstorms only when they happen at the same time:
+				// likely storms with enough instability, or mostly convective rain
+				const storm = Math.max(before, now.storm);
+				before = now.storm;
+				if (storm >= 40) {
+					const cape = blend(h, "cape", i, INSTABILITY) ?? 0;
+					const total = blend(h, "precipitation", i, INSTABILITY) ?? 0;
+					const convective = blend(h, "convective_precipitation", i, INSTABILITY) ?? 0;
+					if (cape >= 500 || (total > 0 && convective >= 0.5 * total)) {
+						const ratio = rainRatio(h, time - 1, time) * (0.6 + 0.4 * lead);
+						raw.flood[n] = Math.max(raw.flood[n], ratio);
+					}
 				}
-				strong.tornado ||= now.sig.tornado && now.tornado * lead >= 2;
-				strong.wind ||= now.sig.wind && now.wind * lead >= 5;
-				strong.hail ||= now.sig.hail && now.hail * lead >= 5;
+				for (const key of ["storm", "tornado", "wind", "hail"] as const) {
+					raw[key][n] = Math.max(raw[key][n], now[key] * (key === "storm" ? 1 : lead));
+				}
+				if (now.sig.tornado && now.tornado * lead >= 2) flags.tornado[n] = 1;
+				if (now.sig.wind && now.wind * lead >= 5) flags.wind[n] = 1;
+				if (now.sig.hail && now.hail * lead >= 5) flags.hail[n] = 1;
 			});
-			const tornado = max.tornado * lead;
-			const wind = max.wind * lead;
-			const hail = max.hail * lead;
-			const any = Math.max(tornado, wind, hail);
-			const from = start + day * 86400;
-			out.rain.push(rainRatio(h, from, from + 86400) * (0.6 + 0.4 * lead));
+			raw.rain[n] = rainRatio(h, from, from + 86400) * (0.6 + 0.4 * lead);
+		}
+
+		// 2: a model can put a storm in the wrong place, so spread every value around its point
+		const near = {
+			storm: spread(raw.storm, REACH[day]),
+			tornado: spread(raw.tornado, REACH[day]),
+			wind: spread(raw.wind, REACH[day]),
+			hail: spread(raw.hail, REACH[day]),
+			rain: spread(raw.rain, REACH[day]),
+			flood: spread(raw.flood, REACH[day]),
+		};
+		const hatched = {
+			tornado: spread(flags.tornado, REACH[day], false),
+			wind: spread(flags.wind, REACH[day], false),
+			hail: spread(flags.hail, REACH[day], false),
+		};
+
+		// 3: the maps
+		for (let n = 0; n < COLS * ROWS; n++) {
+			const tornado = near.tornado[n];
+			const wind = near.wind[n];
+			const hail = near.hail[n];
+			// storms with extreme rain: at most Enhanced (30 %)
+			const flood = near.flood[n];
+			const wet = flood >= 200 ? 30 : flood >= 100 ? 15 : flood >= 75 ? 5 : 0;
+			const any = Math.max(tornado, wind, hail, wet);
+			const strong = {
+				tornado: hatched.tornado[n] > 0,
+				wind: hatched.wind[n] > 0,
+				hail: hatched.hail[n] > 0,
+			};
+			out.rain.push(near.rain[n]);
 			out.tornado.push(tornado);
 			out.wind.push(wind);
 			out.hail.push(hail);
 			// days 4 and 5 have only the 15 % and 30 % areas
 			out.any.push(day < 3 ? any : any >= 30 ? 30 : any >= 15 ? 15 : 0);
-			const level = category(max.storm, tornado, wind, hail, strong);
+			const level = Math.max(
+				category(near.storm[n], tornado, wind, hail, strong),
+				flood >= 200 ? 4 : flood >= 100 ? 3 : flood >= 75 ? 2 : 0,
+			);
 			out.cat.push(day < 2 ? level : Math.min(level, 5));
 
 			// hatching is drawn on days 1–3 only
