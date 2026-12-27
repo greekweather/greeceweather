@@ -9,17 +9,32 @@ export const ROWS = 145;
 
 type Hazard = "tornado" | "wind" | "hail";
 export type Kind = "cat" | "any" | "rain" | Hazard;
-export type Level = { min: number; label: string; color: string };
+export type Level = { min: number; label: string; color: string; line: string };
 
-const prob = (min: number, color: string): Level => ({ min, label: `${min}%`, color });
+// the outline is a darker shade of the fill
+const shade = (color: string) =>
+	`#${[1, 3, 5]
+		.map((i) =>
+			Math.round(Number.parseInt(color.slice(i, i + 2), 16) * 0.65)
+				.toString(16)
+				.padStart(2, "0"),
+		)
+		.join("")}`;
+const level = (min: number, label: string, color: string): Level => ({
+	min,
+	label,
+	color,
+	line: shade(color),
+});
+const prob = (min: number, color: string) => level(min, `${min}%`, color);
 export const LEVELS: Record<Kind, Level[]> = {
 	cat: [
-		{ min: 1, label: "Καταιγίδες (TSTM)", color: "#c1e9c1" },
-		{ min: 2, label: "1 · Marginal", color: "#66a366" },
-		{ min: 3, label: "2 · Slight", color: "#ffe066" },
-		{ min: 4, label: "3 · Enhanced", color: "#ffa366" },
-		{ min: 5, label: "4 · Moderate", color: "#e06666" },
-		{ min: 6, label: "5 · High", color: "#ee99ee" },
+		level(1, "Καταιγίδες (TSTM)", "#8fd67f"),
+		level(2, "1 · Marginal", "#3f8f4a"),
+		level(3, "2 · Slight", "#ffe066"),
+		level(4, "3 · Enhanced", "#ffa366"),
+		level(5, "4 · Moderate", "#e06666"),
+		level(6, "5 · High", "#ee99ee"),
 	],
 	tornado: [
 		prob(2, "#008b00"),
@@ -46,54 +61,13 @@ export const LEVELS: Record<Kind, Level[]> = {
 	],
 	// percent of the excessive rain threshold
 	rain: [
-		{ min: 50, label: "Χαμηλός", color: "#66a366" },
-		{ min: 75, label: "Μέτριος", color: "#ffe066" },
-		{ min: 100, label: "Υψηλός", color: "#e06666" },
-		{ min: 150, label: "Ακραίος", color: "#ee99ee" },
+		level(50, "Χαμηλός", "#66a366"),
+		level(75, "Μέτριος", "#ffe066"),
+		level(100, "Υψηλός", "#e06666"),
+		level(150, "Ακραίος", "#ee99ee"),
 	],
 	any: [prob(5, "#8b4726"), prob(15, "#ffc800"), prob(30, "#ff0000"), prob(45, "#ff00ff")],
 };
-
-/** What each category means, for the guide under the map. */
-export const GUIDE = [
-	[
-		"Αναμένονται καταιγίδες, με μικρή πιθανότητα ισχυρών φαινομένων.",
-		"Κεραυνοί, έντονη βροχή κατά τόπους, τοπικά μικρό χαλάζι ή δυνατές ριπές.",
-		"Πρόσεχε τους κεραυνούς σε ανοιχτούς χώρους και στη θάλασσα.",
-	],
-	[
-		"Μεμονωμένα ισχυρά φαινόμενα. Πιθανότητα από 5% για χαλάζι ή ανέμους, 2% για ανεμοστρόβιλο.",
-		"Λίγες ισχυρές καταιγίδες, συνήθως σύντομες: χαλάζι γύρω στα 2 cm ή ριπές 90 km/h.",
-		"Παρακολούθησε την εξέλιξη του καιρού.",
-	],
-	[
-		"Σκόρπια ισχυρά φαινόμενα. Πιθανότητα από 15% για χαλάζι ή ανέμους, 5% για ανεμοστρόβιλο.",
-		"Οργανωμένες καταιγίδες με χαλάζι 2–4 cm, ζημιογόνες ριπές και ίσως κάποιον ανεμοστρόβιλο.",
-		"Μάζεψε αντικείμενα που παρασύρονται και προστάτευσε το όχημά σου.",
-	],
-	[
-		"Αρκετά ισχυρά φαινόμενα. Πιθανότητα από 30% για χαλάζι ή ανέμους, 10% για ανεμοστρόβιλο.",
-		"Επίμονες ή οργανωμένες καταιγίδες, τοπικά με χαλάζι άνω των 5 cm και εκτεταμένες ζημιές.",
-		"Περιόρισε τις μετακινήσεις την ώρα των καταιγίδων.",
-	],
-	[
-		"Πολλά ισχυρά φαινόμενα, ορισμένα πολύ ισχυρά.",
-		"Μακρόβιες υπερκυτταρικές καταιγίδες ή γραμμές καταιγίδων: πολύ μεγάλο χαλάζι, ριπές άνω των 120 km/h, ανεμοστρόβιλοι.",
-		"Να έχεις σχέδιο για ασφαλές καταφύγιο και να ακολουθείς τις επίσημες προειδοποιήσεις.",
-	],
-	[
-		"Εξαιρετική και σπάνια κατάσταση με εκτεταμένα, πολύ ισχυρά φαινόμενα.",
-		"Ισχυροί ανεμοστρόβιλοι ή καταστροφική γραμμή καταιγίδων (derecho) σε μεγάλη περιοχή.",
-		"Μείνε σε ανθεκτικό κτίριο, μακριά από παράθυρα, και ακολούθησε τις αρχές.",
-	],
-];
-
-export const RAIN_GUIDE = [
-	["Η βροχή φτάνει τοπικά το 50–75% του ορίου.", "Συσσώρευση νερού σε δρόμους."],
-	["Η βροχή φτάνει τοπικά το 75–100% του ορίου.", "Τοπικές πλημμύρες, ρέματα που φουσκώνουν."],
-	["Η βροχή ξεπερνά το όριο.", "Ξαφνικές πλημμύρες, κατολισθήσεις, διακοπές στις μετακινήσεις."],
-	["Η βροχή ξεπερνά το όριο τουλάχιστον κατά 50%.", "Σοβαρές και εκτεταμένες πλημμύρες."],
-];
 
 /** The maps SPC issues for each day (0 = day 1). */
 export function kindsFor(day: number): Kind[] {
@@ -409,6 +383,7 @@ export function build(hourly: Hourly[], toUnits: ToUnits): Outlook {
 
 			// hatching is drawn on days 1–3 only
 			const any3 = strong.tornado || strong.wind || strong.hail;
+			marks.cat.push(day < 3 && any3 ? 100 : 0);
 			marks.tornado.push(strong.tornado ? 100 : 0);
 			marks.wind.push(strong.wind ? 100 : 0);
 			marks.hail.push(strong.hail ? 100 : 0);
@@ -423,9 +398,7 @@ export function build(hourly: Hourly[], toUnits: ToUnits): Outlook {
 			const hatched = sig[d][kind];
 			out[kind] = {
 				paths: areaPaths(day[kind], LEVELS[kind], toUnits),
-				hatch: hatched.length
-					? areaPaths(hatched, [{ min: 50, label: "", color: "" }], toUnits)[0]
-					: "",
+				hatch: hatched.length ? areaPaths(hatched, [level(50, "", "#000000")], toUnits)[0] : "",
 			};
 		}
 		return out;

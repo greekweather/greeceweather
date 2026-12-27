@@ -712,3 +712,15 @@ fieldset.outlook-presets {
 		align-items: stretch;
 	}
 }
+
+.severe-map {
+	display: block;
+	width: 100%;
+	height: auto;
+}
+
+.severe-level {
+	border-left: 0.6rem solid;
+	padding-left: 1rem;
+	margin-block: 1.25rem;
+}

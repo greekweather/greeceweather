@@ -7,6 +7,8 @@ type ArchiveItem = {
 	id: string;
 	title: string;
 	slug: string;
+	/** Set for entries that are not a named storm map. */
+	href?: string;
 	/** "YYYY-MM-DD" in Athens time. */
 	dateKey: string;
 	/** Display text, e.g. "Σάβ 24 Οκτ 2026, 03:00". */
@@ -107,7 +109,7 @@ export function ArchiveSearch({ items, latestId }: { items: ArchiveItem[]; lates
 				<ul>
 					{results.slice(0, visible).map((item) => (
 						<li key={item.id}>
-							<Link href={`/outlooks/${item.slug}`}>{item.title}</Link>
+							<Link href={item.href ?? `/outlooks/${item.slug}`}>{item.title}</Link>
 							<span className="post-meta"> · {item.label}</span>
 						</li>
 					))}

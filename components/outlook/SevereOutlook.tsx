@@ -1,0 +1,110 @@
+import Link from "next/link";
+import { EmptyState } from "@/components/EmptyState";
+import { OutlookViewer } from "@/components/outlook/OutlookViewer";
+import { SevereMap } from "@/components/outlook/SevereMap";
+import { type Kind, kindsFor, LEVELS, type Outlook } from "@/lib/severe";
+import { GUIDE } from "@/lib/severe-text";
+
+const NAMES: Record<Kind, string> = {
+	cat: "Γενικός",
+	any: "Επικίνδυνα φαινόμενα",
+	tornado: "Ανεμοστρόβιλοι",
+	wind: "Άνεμοι",
+	hail: "Χαλάζι",
+	rain: "Ακραία βροχή",
+};
+
+const when = new Intl.DateTimeFormat("el-GR", {
+	timeZone: "Europe/Athens",
+	dateStyle: "medium",
+	timeStyle: "short",
+});
+
+export function SevereOutlook({
+	outlook,
+	day,
+	kind: wanted,
+	date,
+}: {
+	outlook: Outlook | null;
+	day?: string;
+	kind?: string;
+	date?: string;
+}) {
+	if (!outlook) {
+		return <EmptyState>Ο χάρτης δεν είναι διαθέσιμος αυτή τη στιγμή</EmptyState>;
+	}
+
+	const index = [1, 2, 3, 4, 5].includes(Number(day)) ? Number(day) - 1 : 0;
+	const kind = kindsFor(index).find((k) => k === wanted) ?? kindsFor(index)[0];
+	const keep = date ? `&date=${date}` : "";
+	const start = outlook.start * 1000 + index * 86400000;
+	const button = (active: boolean) => (active ? "button" : "button secondary");
+
+	return (
+		<section aria-labelledby="severe-title">
+			<h2 id="severe-title">Πιθανότητα επικίνδυνων καταιγίδων στην Ευρώπη</h2>
+			<p className="post-meta">
+				Ισχύει {when.format(start)} – {when.format(start + 86400000)} · Έκδοση{" "}
+				{when.format(new Date(outlook.issued))}
+			</p>
+
+			<nav className="tool-jump" aria-label="Ημέρα">
+				{[0, 1, 2, 3, 4].map((d) => (
+					<Link
+						className={button(d === index)}
+						href={`?day=${d + 1}${keep}`}
+						scroll={false}
+						key={d}
+					>
+						Ημέρα {d + 1}
+					</Link>
+				))}
+			</nav>
+			<nav className="tool-jump" aria-label="Είδος χάρτη">
+				{kindsFor(index).map((k) => (
+					<Link
+						className={button(k === kind)}
+						href={`?day=${index + 1}&kind=${k}${keep}`}
+						scroll={false}
+						key={k}
+					>
+						{NAMES[k]}
+					</Link>
+				))}
+			</nav>
+
+			<OutlookViewer fileName={`severe-day${index + 1}-${kind}`}>
+				<SevereMap
+					area={outlook.days[index][kind]}
+					kind={kind}
+					label={`${NAMES[kind]}, ημέρα ${index + 1}`}
+				/>
+			</OutlookViewer>
+
+			<h3>Τι σημαίνει κάθε επίπεδο</h3>
+			{LEVELS.cat.map((level, n) => (
+				<div className="severe-level" style={{ borderColor: level.line }} key={level.min}>
+					<h4>{level.label}</h4>
+					<p>{GUIDE[n][0]}</p>
+					<p>
+						<strong>Φαινόμενα:</strong> {GUIDE[n][1]}
+					</p>
+					<p>
+						<strong>Σύσταση:</strong> {GUIDE[n][2]}
+					</p>
+				</div>
+			))}
+			<p className="outlook-hint">
+				«Επικίνδυνο» θεωρείται χαλάζι από 2 cm, ριπή από 90 km/h, βροχή από 60 mm/3ωρο ή
+				ανεμοστρόβιλος. Η διαγράμμιση δείχνει πιθανότητα για σφοδρά φαινόμενα (χαλάζι από 5 cm,
+				ριπές από 119 km/h ή ανεμοστρόβιλος F2+).
+			</p>
+			<p className="outlook-disclaimer" role="note">
+				<strong>Πειραματικός χάρτης.</strong> Βγαίνει αυτόματα από τα μοντέλα ICON, ECMWF και GFS
+				και δεν αποτελεί προειδοποίηση. Την ανθρώπινη εκτίμηση θα τη βρεις στα{" "}
+				<Link href="/">άρθρα</Link>.
+			</p>
+		</section>
+	);
+}
