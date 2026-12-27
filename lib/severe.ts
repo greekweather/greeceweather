@@ -1,5 +1,5 @@
 // Experimental severe weather outlook for Europe, in the format of the SPC convective outlooks:
-// days 1–5, 12Z to 12Z. Severe means hail of 2 cm, gusts of 90 km/h or a tornado; significant
+// days 1–5, 09Z to 09Z. Severe means hail of 2 cm, gusts of 90 km/h or a tornado; significant
 // means hail of 5 cm, gusts of 120 km/h or an F2 tornado. Storms in Europe need less CAPE.
 const LON0 = -12.5;
 const LAT0 = 34;
@@ -108,6 +108,7 @@ const DYNAMIC = [0.5, 0.25, 0.25];
 // the further ahead, the less certain: the same setup gives lower probabilities
 const LEAD = [1, 0.85, 0.7, 0.5, 0.35];
 
+
 export type Hourly = Record<string, ArrayLike<number>> & { time: number[] };
 export type Area = { paths: string[]; hatch: string };
 export type Outlook = { issued: string; start: number; days: Partial<Record<Kind, Area>>[] };
@@ -180,7 +181,7 @@ function rainRatio(h: Hourly, from: number, to: number): number {
 		if (!rain || !Array.from(rain).some(Number.isFinite)) return;
 		let best = 0;
 		h.time.forEach((time, end) => {
-			if (time < from || time >= to) return;
+			if (time <= from || time > to) return;
 			let amount = 0;
 			// steps of 3 hours, up to 24 hours
 			for (let n = 1; n <= 8 && end - n + 1 >= 0; n++) {
@@ -233,12 +234,13 @@ export function assess({ cape, cin, rain, t2, td2, t700, t500, winds, boundary =
 				Math.min(1.5, deep / 20) *
 				clamp((200 - cin) / 150);
 
-	const storm =
-		clamp(cape / 500) * clamp(0.15 + rain / 2) * clamp(1.2 - (cin * (1 - 0.5 * boundary)) / 200);
-	const gusts = 15 + 15 * clamp((t2 - td2) / 15) + 30 * clamp((Math.hypot(...w700) - 12) / 18);
+	const storm = clamp(cape / 500) * clamp(0.15 + rain / 2) * clamp(1.2 - (cin * (1 - 0.5 * boundary)) / 200);
+	const gusts =
+		15 + 15 * clamp((t2 - td2) / 15) + 30 * clamp((Math.hypot(...w700) - 12) / 18);
 
 	// high-end setups: strong instability, shear and hail parameter together
-	const extreme = storm * clamp(ship - 1) * clamp((deep - 14) / 10) * clamp((cape - 1500) / 1500);
+	const extreme =
+		storm * clamp(ship - 1) * clamp((deep - 14) / 10) * clamp((cape - 1500) / 1500);
 
 	// storms growing into a squall line: shear in the lowest 3 km and widespread heavy rain
 	const line =
@@ -249,11 +251,7 @@ export function assess({ cape, cin, rain, t2, td2, t700, t500, winds, boundary =
 	return {
 		storm: storm * 100,
 		// environments that favour significant events (EF2+, 120 km/h+, 5 cm+)
-		sig: {
-			tornado: stp >= 2,
-			wind: (deep >= 25 && cape >= 1500) || Math.hypot(...w700) >= 28,
-			hail: ship >= 1.5,
-		},
+		sig: { tornado: stp >= 2, wind: (deep >= 25 && cape >= 1500) || Math.hypot(...w700) >= 28, hail: ship >= 1.5 },
 		tornado:
 			storm *
 			curve(stp * (1 + 0.5 * boundary), [
@@ -270,23 +268,23 @@ export function assess({ cape, cin, rain, t2, td2, t700, t500, winds, boundary =
 			45 * clamp((Math.hypot(...w700) - 18) / 12) * clamp(cape / 200) * clamp(0.15 + rain / 2),
 			45 * storm * line,
 			storm *
-				Math.max(
-					clamp((deep - 5) / 15) * clamp(cape / 1200) * gusts,
-					// cool season: little CAPE, but a very strong flow aloft
-					45 * clamp((Math.hypot(...w700) - 18) / 12) * clamp(cape / 200),
-				),
+			Math.max(
+				clamp((deep - 5) / 15) * clamp(cape / 1200) * gusts,
+				// cool season: little CAPE, but a very strong flow aloft
+				45 * clamp((Math.hypot(...w700) - 18) / 12) * clamp(cape / 200),
+			),
 		),
 		hail: Math.max(
 			60 * extreme,
 			storm *
-				curve(ship, [
-					[0, 0],
-					[0.5, 5],
-					[0.8, 15],
-					[1.8, 30],
-					[4, 45],
-					[6, 60],
-				]),
+			curve(ship, [
+				[0, 0],
+				[0.5, 5],
+				[0.8, 15],
+				[1.8, 30],
+				[4, 45],
+				[6, 60],
+			]),
 		),
 	};
 }
@@ -321,9 +319,7 @@ function backBuilding(h: Hourly, i: number): number {
 	const high = wind(h, "500hPa", i);
 	const steering = Math.hypot(mid[0] + high[0], mid[1] + high[1]) / 2;
 	const cape = blend(h, "cape", i, INSTABILITY) ?? 0;
-	return (
-		1 + 0.5 * clamp((low - steering - 5) / 10) * clamp((8 - steering) / 4) * clamp(cape / 1000)
-	);
+	return 1 + 0.5 * clamp((low - steering - 5) / 10) * clamp((8 - steering) / 4) * clamp(cape / 1000);
 }
 
 function risk(h: Hourly, i: number, boundary: number) {
@@ -359,27 +355,13 @@ type ToUnits = (lon: number, lat: number) => readonly [number, number];
 
 /** Computes the map from the model data of every grid point and returns the drawn areas. */
 export function build(hourly: Hourly[], toUnits: ToUnits): Outlook {
-	// day 1 is today 12Z to tomorrow 12Z (the job runs at 08 and 20 UTC)
-	const start = Math.floor(Date.now() / 86400000) * 86400 + 43200;
+	// days run from 09Z to 09Z; day 1 is today's from the 08:17 run onwards
+	const start = Math.floor((Date.now() / 1000 - 8 * 3600) / 86400) * 86400 + 9 * 3600;
 	const sig: Record<Kind, number[]>[] = [];
 	const days = LEAD.map((lead, day) => {
-		const marks: Record<Kind, number[]> = {
-			cat: [],
-			any: [],
-			rain: [],
-			tornado: [],
-			wind: [],
-			hail: [],
-		};
+		const marks: Record<Kind, number[]> = { cat: [], any: [], rain: [], tornado: [], wind: [], hail: [] };
 		sig.push(marks);
-		const out: Record<Kind, number[]> = {
-			cat: [],
-			any: [],
-			rain: [],
-			tornado: [],
-			wind: [],
-			hail: [],
-		};
+		const out: Record<Kind, number[]> = { cat: [], any: [], rain: [], tornado: [], wind: [], hail: [] };
 		for (const [n, h] of hourly.entries()) {
 			const max = { storm: 0, tornado: 0, wind: 0, hail: 0 };
 			const strong = { tornado: false, wind: false, hail: false };
@@ -477,9 +459,7 @@ function outlines(values: number[], limit: number): Point[][] {
 
 	for (let r = -1; r < ROWS; r++) {
 		for (let c = -1; c < COLS; c++) {
-			const inside = [at(c, r), at(c + 1, r), at(c + 1, r + 1), at(c, r + 1)].map(
-				(v) => v >= limit,
-			);
+			const inside = [at(c, r), at(c + 1, r), at(c + 1, r + 1), at(c, r + 1)].map((v) => v >= limit);
 			const edges: string[] = [];
 			if (inside[0] !== inside[1]) edges.push(cross(c, r, c + 1, r));
 			if (inside[1] !== inside[2]) edges.push(cross(c + 1, r, c + 1, r + 1));
@@ -529,9 +509,7 @@ export function areaPaths(values: number[], levels: Level[], toUnits: ToUnits): 
 					const [x2, y2] = short[(i + 1) % short.length];
 					return text((x1 + x2) / 2, (y1 + y2) / 2);
 				};
-				const curves = short.map(
-					(_, i) => `Q${text(...(short[(i + 1) % short.length] as Point))} ${middle(i + 1)}`,
-				);
+				const curves = short.map((_, i) => `Q${text(...(short[(i + 1) % short.length] as Point))} ${middle(i + 1)}`);
 				return `M${middle(0)}${curves.join("")}z`;
 			})
 			.join(""),
