@@ -2,13 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { LAND_PATH } from "@/lib/outlook/basemap";
 import { toUnits } from "@/lib/outlook/geo";
-import {
-	GUIDE,
-	type Kind,
-	kindsFor,
-	LEVELS,
-	RAIN_GUIDE,
-} from "@/lib/severe";
+import { GUIDE, type Kind, kindsFor, LEVELS, RAIN_GUIDE } from "@/lib/severe";
 import { getArchivedOutlook, getSevereOutlook, listArchiveDays } from "@/lib/severe-store";
 
 export const metadata: Metadata = {
@@ -162,18 +156,19 @@ export default async function SeverePage({
 						</>
 					)}
 					{kind !== "rain" && (
-					<p>
-						Η πιθανότητα αφορά φαινόμενο σε απόσταση έως 40 km από ένα σημείο. «Ισχυρό» θεωρείται
-						χαλάζι από 2 cm, ριπή από 90 km/h ή ανεμοστρόβιλος. Η διαγράμμιση δείχνει πιθανότητα για
-						πολύ ισχυρά φαινόμενα: χαλάζι από 5 cm, ριπές από 120 km/h ή ανεμοστρόβιλο F2 και άνω.
-					</p>
+						<p>
+							Η πιθανότητα αφορά φαινόμενο σε απόσταση έως 40 km από ένα σημείο. «Ισχυρό» θεωρείται
+							χαλάζι από 2 cm, ριπή από 90 km/h ή ανεμοστρόβιλος. Η διαγράμμιση δείχνει πιθανότητα
+							για πολύ ισχυρά φαινόμενα: χαλάζι από 5 cm, ριπές από 120 km/h ή ανεμοστρόβιλο F2 και
+							άνω.
+						</p>
 					)}
 
 					<p>
 						<strong>Πειραματικός χάρτης.</strong> Βγαίνει αυτόματα από αλγόριθμο με δεδομένα των
-						μοντέλων ICON, ECMWF και GFS (Open-Meteo) και δεν αποτελεί προειδοποίηση. Την
-						ανθρώπινη εκτίμηση θα τη βρεις στα <Link href="/">άρθρα</Link>. Για επίσημες
-						προειδοποιήσεις απευθύνσου στην εθνική μετεωρολογική υπηρεσία.
+						μοντέλων ICON, ECMWF και GFS (Open-Meteo) και δεν αποτελεί προειδοποίηση. Την ανθρώπινη
+						εκτίμηση θα τη βρεις στα <Link href="/">άρθρα</Link>. Για επίσημες προειδοποιήσεις
+						απευθύνσου στην εθνική μετεωρολογική υπηρεσία.
 					</p>
 
 					<h2>Αρχείο</h2>
