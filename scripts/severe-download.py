@@ -1,14 +1,18 @@
 """Downloads ICON-EU, GFS and ECMWF open data, puts them on one 0.25 degree grid and writes
 severe.bin (float32: variable, model, point, time) for scripts/severe-outlook.mjs."""
-import bz2, datetime as dt, json, time, urllib.request
+import datetime as dt, json, threading, time, urllib.error, urllib.request
+from concurrent.futures import ThreadPoolExecutor
 import eccodes as ec
 import numpy as np
 from ecmwf.opendata import Client
+from scipy.spatial import cKDTree
 
 LONS, LATS = np.arange(-12.5, 42.51, 0.25), np.arange(34, 70.01, 0.25)
 STEPS = list(range(0, 133, 3))
 LEVELS = [850, 700, 500]
 MODELS = ["icon", "ecmwf", "gfs"]
+# the models download at the same time, but GRIB decoding is done by one thread at a time
+GRIB = threading.Lock()
 FIELDS = ["cape", "cin", "tp", "2t", "2d", "u10", "v10", "t700", "t500"] + [f"{c}{l}" for c in "uv" for l in LEVELS]
 
 now = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=8)
@@ -44,6 +48,8 @@ def get(url):
                 return response.read()
         except Exception as error:
             print(url, error)
+            if isinstance(error, urllib.error.HTTPError) and error.code == 404:
+                return None
             time.sleep(10)
     return None
 
@@ -58,30 +64,61 @@ def field_of(gid):
     name = {"10u": "u10", "10v": "v10", "mucape": "cape"}.get(name, name)
     return f"{name}{level}" if name in ("u", "v", "t") else name
 
+def unit_vectors(lat, lon):
+    lat, lon = np.radians(lat), np.radians(lon)
+    return np.column_stack([np.cos(lat) * np.cos(lon), np.cos(lat) * np.sin(lon), np.sin(lat)])
+
 def icon():
-    base = f"https://opendata.dwd.de/weather/nwp/icon-eu/grib/{RUN:%H}"
-    single = {"cape": "cape_ml", "cin": "cin_ml", "tp": "tot_prec", "2t": "t_2m", "2d": "td_2m", "u10": "u_10m", "v10": "v_10m"}
-    for step in [s for s in STEPS if s <= 120]:
-        for field in FIELDS:
-            name = single.get(field, field[0])
-            kind = "single-level" if field in single else "pressure-level"
-            level = "" if field in single else f"{field[1:]}_"
-            raw = get(f"{base}/{name}/icon-eu_europe_regular-lat-lon_{kind}_{RUN:%Y%m%d%H}_{step:03d}_{level}{name.upper()}.grib2.bz2")
-            if raw:
-                gid = ec.codes_new_from_message(bz2.decompress(raw))
-                put(field, "icon", step, gid)
-                ec.codes_release(gid)
+    """ICON-EU is published only on its own triangular grid: take the nearest cell."""
+    base = "https://opendata.dwd.de/weather/nwp/v1/m/icon-eu/p"
+    run = f"r/{RUN:%Y-%m-%dT%H}%3A00/s"
+
+    def fetch(path, step):
+        return get(f"{base}/{path}/{run}/PT{step:03d}H00M.grib2")
+
+    def decode(raw):
+        if not raw:
+            return None
+        with GRIB:
+            gid = ec.codes_new_from_message(raw)
+            ec.codes_set(gid, "missingValue", 1e30)
+            values = ec.codes_get_values(gid).astype("float64")
+            ec.codes_release(gid)
+        values[(values > 1e29) | (values < -900)] = np.nan
+        return values
+
+    clat, clon = decode(fetch("CLAT", 0)), decode(fetch("CLON", 0))
+    if clat is None or clon is None:
+        raise RuntimeError(f"no ICON-EU cell positions for run {RUN}")
+    if np.abs(clat).max() < 2:  # radians
+        clat, clon = np.degrees(clat), np.degrees(clon)
+    lat, lon = np.meshgrid(LATS, LONS, indexing="ij")
+    nearest = cKDTree(unit_vectors(clat, clon)).query(unit_vectors(lat.ravel(), lon.ravel()))[1]
+
+    single = {"cape": "CAPE_ML", "cin": "CIN_ML", "tp": "TOT_PREC", "2t": "T_2M", "2d": "TD_2M", "u10": "U_10M", "v10": "V_10M"}
+    jobs = [(field, step) for step in STEPS if step <= 120 for field in FIELDS]
+
+    def job(item):
+        field, step = item
+        return fetch(single.get(field) or f"{field[0].upper()}/lvt1/100/lv1/{int(field[1:]) * 100}", step)
+
+    with ThreadPoolExecutor(8) as pool:
+        for (field, step), raw in zip(jobs, pool.map(job, jobs)):
+            values = decode(raw)
+            if values is not None and len(values) == len(clat):
+                data[field][MODELS.index("icon"), :, STEPS.index(step)] = values[nearest]
 
 def ecmwf():
     client = Client()
     common = dict(date=RUN.strftime("%Y%m%d"), time=RUN.hour, type="fc", step=STEPS)
     client.retrieve(**common, param=["mucape", "tp", "2t", "2d", "10u", "10v"], target="sfc.grib2")
     client.retrieve(**common, param=["u", "v", "t"], levelist=LEVELS, target="pl.grib2")
-    for path in ("sfc.grib2", "pl.grib2"):
-        for gid in messages(path):
-            field = field_of(gid)
-            if field in data:
-                put(field, "ecmwf", ec.codes_get(gid, "endStep"), gid)
+    with GRIB:
+        for path in ("sfc.grib2", "pl.grib2"):
+            for gid in messages(path):
+                field = field_of(gid)
+                if field in data:
+                    put(field, "ecmwf", ec.codes_get(gid, "endStep"), gid)
 
 def gfs():
     names = "CAPE CIN APCP TMP DPT UGRD VGRD".split()
@@ -96,18 +133,24 @@ def gfs():
         if not raw:
             continue
         open("gfs.grib2", "wb").write(raw)
-        for gid in messages("gfs.grib2"):
-            field = field_of(gid)
-            # precipitation: only the total since the start of the run
-            if field in data and (field != "tp" or ec.codes_get(gid, "startStep") == 0):
-                put(field, "gfs", step, gid)
+        with GRIB:
+            for gid in messages("gfs.grib2"):
+                field = field_of(gid)
+                # precipitation: only the total since the start of the run
+                if field in data and (field != "tp" or ec.codes_get(gid, "startStep") == 0):
+                    put(field, "gfs", step, gid)
         time.sleep(1)
 
-for model in (icon, ecmwf, gfs):
+def attempt(model):
+    started = time.time()
     try:
         model()
+        print(f"{model.__name__} finished in {time.time() - started:.0f} s")
     except Exception as error:
         print(model.__name__, "failed:", error)
+
+with ThreadPoolExecutor(3) as pool:
+    list(pool.map(attempt, (icon, ecmwf, gfs)))
 
 ready = [m for i, m in enumerate(MODELS) if np.isfinite(data["2t"][i]).any()]
 if len(ready) < 2:

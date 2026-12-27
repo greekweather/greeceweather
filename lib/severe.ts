@@ -359,7 +359,7 @@ type ToUnits = (lon: number, lat: number) => readonly [number, number];
 
 /** Computes the map from the model data of every grid point and returns the drawn areas. */
 export function build(hourly: Hourly[], toUnits: ToUnits): Outlook {
-	// day 1 is today 12Z to tomorrow 12Z (the job runs at 09 and 21 UTC)
+	// day 1 is today 12Z to tomorrow 12Z (the job runs at 08 and 20 UTC)
 	const start = Math.floor(Date.now() / 86400000) * 86400 + 43200;
 	const sig: Record<Kind, number[]>[] = [];
 	const days = LEAD.map((lead, day) => {

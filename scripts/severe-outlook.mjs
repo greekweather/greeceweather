@@ -42,22 +42,40 @@ const hourly = Array.from({ length: points }, (_, p) => {
 });
 const data = build(hourly, toUnits);
 
-async function save(table, row, onDuplicate) {
-	const response = await fetch(`${SUPABASE_URL}/rest/v1/${table}`, {
-		method: "POST",
+async function request(path, method, body, prefer) {
+	const response = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+		method,
 		headers: {
 			apikey: key,
 			Authorization: `Bearer ${key}`,
 			"Content-Type": "application/json",
-			Prefer: `resolution=${onDuplicate}-duplicates`,
+			...(prefer && { Prefer: prefer }),
 		},
-		body: JSON.stringify(row),
+		body: body && JSON.stringify(body),
 	});
-	if (!response.ok) throw new Error(`${table}: ${response.status} ${await response.text()}`);
+	if (!response.ok) throw new Error(`${path}: ${response.status} ${await response.text()}`);
 }
 
-await save("severe_outlook", { id: 1, data, updated_at: data.issued }, "merge");
+// Scheduled runs (08:17 and 20:17 UTC) save a draft that the site shows from 09:00 and 21:00.
+// Manual runs, and scheduled runs that are late, are shown at once.
+const now = new Date();
+const scheduled = process.env.SCHEDULED === "true" && [8, 20].includes(now.getUTCHours());
+const release = scheduled ? new Date(now.getTime() + 3600000 - (now.getTime() % 3600000)) : now;
+const release_at = release.toISOString();
+
+// a manual run replaces a draft that is still waiting
+if (!scheduled) {
+	await request(`severe_outlook?release_at=gt.${release_at}`, "DELETE");
+}
+await request("severe_outlook", "POST", { release_at, data });
 // the archive keeps the first map of each day 1, so later runs never rewrite a forecast
 const day = new Date(data.start * 1000).toISOString().slice(0, 10);
-await save("severe_outlook_archive", { day, data }, "ignore");
-console.log("saved", data.issued);
+await request(
+	"severe_outlook_archive",
+	"POST",
+	{ day, data, release_at },
+	"resolution=ignore-duplicates",
+);
+const old = new Date(now.getTime() - 7 * 86400000).toISOString();
+await request(`severe_outlook?release_at=lt.${old}`, "DELETE");
+console.log("saved, visible from", release_at);

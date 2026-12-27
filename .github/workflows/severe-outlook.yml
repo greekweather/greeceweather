@@ -3,7 +3,7 @@ name: Severe outlook
 # Needs the repository secrets SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.
 on:
   schedule:
-    - cron: "17 9,21 * * *"
+    - cron: "17 8,20 * * *"
   workflow_dispatch:
 
 permissions:
@@ -21,9 +21,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install numpy eccodes ecmwf-opendata
+          cache: pip
+          cache-dependency-path: scripts/requirements-severe.txt
+      - run: pip install -r scripts/requirements-severe.txt
       - run: python scripts/severe-download.py
       - run: node --max-old-space-size=4096 --experimental-strip-types scripts/severe-outlook.mjs
         env:
+          SCHEDULED: ${{ github.event_name == 'schedule' }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}

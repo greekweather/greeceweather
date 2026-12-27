@@ -6,7 +6,9 @@ export async function getSevereOutlook(): Promise<Outlook | null> {
 	const { data, error } = await createPublicClient()
 		.from("severe_outlook")
 		.select("data")
-		.eq("id", 1)
+		.lte("release_at", new Date().toISOString())
+		.order("release_at", { ascending: false })
+		.limit(1)
 		.maybeSingle();
 
 	if (error) console.error("severe outlook", error.message);
