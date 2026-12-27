@@ -6,13 +6,26 @@ import { CATEGORY_LINES, LEGEND, SEVERE_NOTE } from "@/lib/severe-text";
 
 const LEGEND_W = 250;
 
+// CIG 1: sparse lines, CIG 2 adds dense ones, CIG 3 adds crossing ones
+const PATTERNS = [
+	{ id: "severe-cig1", size: 11, turn: 45 },
+	{ id: "severe-cig2", size: 6, turn: 45 },
+	{ id: "severe-cig3", size: 8, turn: -45 },
+];
+const slashes = (at: number[]) => at.map((x) => `M${x} 16l12 -16`).join("");
+const SWATCH = [
+	slashes([13, 25]),
+	slashes([11, 16, 21, 26]),
+	`${slashes([11, 16, 21, 26])}${[11, 18, 26].map((x) => `M${x} 0l12 16`).join("")}`,
+];
+
 /** The map of one day and hazard, with its legend on the right. */
 export function SevereMap({ area, kind, label }: { area?: Area; kind: Kind; label: string }) {
 	const [left, top] = toUnits(-14, 71);
 	const [right, bottom] = toUnits(43, 34);
 	const width = right - left;
 	const height = bottom - top;
-	const scale = height / 500;
+	const scale = height / 560;
 	const legend = LEGEND[kind];
 	const levels = LEVELS[kind];
 	let y = 54;
@@ -59,15 +72,18 @@ export function SevereMap({ area, kind, label }: { area?: Area; kind: Kind; labe
 				<clipPath id="severe-clip">
 					<rect x={left} y={top} width={width} height={height} />
 				</clipPath>
-				<pattern
-					id="severe-hatch"
-					width={7 * scale}
-					height={7 * scale}
-					patternUnits="userSpaceOnUse"
-					patternTransform="rotate(45)"
-				>
-					<line x1="0" y1="0" x2="0" y2={7 * scale} stroke="#000" strokeWidth={2 * scale} />
-				</pattern>
+				{PATTERNS.map(({ id, size, turn }) => (
+					<pattern
+						id={id}
+						key={id}
+						width={size * scale}
+						height={size * scale}
+						patternUnits="userSpaceOnUse"
+						patternTransform={`rotate(${turn})`}
+					>
+						<line x1="0" y1="0" x2="0" y2={size * scale} stroke="#000" strokeWidth={2 * scale} />
+					</pattern>
+				))}
 			</defs>
 			<g clipPath="url(#severe-clip)">
 				<rect x={left} y={top} width={width} height={height} fill="#cfe3f1" />
@@ -84,16 +100,19 @@ export function SevereMap({ area, kind, label }: { area?: Area; kind: Kind; labe
 					/>
 				))}
 				<path d={LAND_PATH} fill="none" stroke="#374151" strokeWidth={0.6 * scale} />
-				<path
-					d={area?.hatch ?? ""}
-					fill="url(#severe-hatch)"
-					fillRule="evenodd"
-					stroke="#000"
-					strokeWidth={1.8 * scale}
-				/>
+				{PATTERNS.map(({ id }, n) => (
+					<path
+						d={(Array.isArray(area?.hatch) && area.hatch[n]) || ""}
+						fill={`url(#${id})`}
+						fillRule="evenodd"
+						stroke="#000"
+						strokeWidth={1.6 * scale}
+						key={id}
+					/>
+				))}
 			</g>
 			<g transform={`translate(${right} ${top}) scale(${scale})`}>
-				<rect width={LEGEND_W} height={500} fill="#fff" stroke="#16324f" />
+				<rect width={LEGEND_W} height={560} fill="#fff" stroke="#16324f" />
 				<text x={10} y={18} fontSize={11} fontWeight={700} fill="#a8261c">
 					ΜΗ ΕΠΙΣΗΜΟΣ ΧΑΡΤΗΣ
 				</text>
@@ -102,18 +121,15 @@ export function SevereMap({ area, kind, label }: { area?: Area; kind: Kind; labe
 				</text>
 				{about}
 				{rows}
-				{legend.hatch.length > 0 && (
-					<g>
-						<rect x={10} y={y + 4} width={30} height={16} fill="#fff" stroke="#000" />
-						<path
-							d={[0, 8, 16].map((d) => `M${12 + d} ${y + 20}l12 -16`).join("")}
-							stroke="#000"
-							strokeWidth={1.5}
-						/>
-						{lines(legend.hatch, 48, y + 16, 10.5)}
+				{legend.cig.map((text, n) => (
+					<g transform={`translate(0 ${y + 4 + n * 21})`} key={text}>
+						{/* the swatch repeats the patterns of the map at legend size */}
+						<rect x={10} width={30} height={16} fill="#fff" stroke="#000" />
+						<path d={SWATCH[n]} stroke="#000" strokeWidth={1.2} />
+						{lines([text], 48, 12, 10.5)}
 					</g>
-				)}
-				{kind === "cat" && lines(SEVERE_NOTE, 10, 418, 10)}
+				))}
+				{kind === "cat" && lines(SEVERE_NOTE, 10, 478, 10)}
 			</g>
 		</svg>
 	);

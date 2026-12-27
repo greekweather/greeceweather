@@ -83,7 +83,8 @@ const DYNAMIC = [0.5, 0.25, 0.25];
 const LEAD = [1, 0.85, 0.7, 0.5, 0.35];
 
 export type Hourly = Record<string, ArrayLike<number>> & { time: number[] };
-export type Area = { paths: string[]; hatch: string };
+/** hatch: the areas of CIG 1 and above, 2 and above, and 3 */
+export type Area = { paths: string[]; hatch: string[] };
 export type Outlook = { issued: string; start: number; days: Partial<Record<Kind, Area>>[] };
 
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
@@ -220,17 +221,39 @@ export function assess({ cape, cin, rain, t2, td2, t700, t500, winds, boundary =
 		clamp((rain - 1) / 4 + 0.5 * boundary) *
 		clamp(cape / 1500);
 
+	const flow = Math.hypot(...w700);
+	const spin = stp * (1 + 0.5 * boundary);
+	const lift = clamp(0.15 + rain / 2);
+	// gusts that come out of thunderstorms
+	const stormWind = Math.max(
+		60 * extreme,
+		45 * storm * line,
+		storm * clamp((deep - 5) / 15) * clamp(cape / 1200) * gusts,
+	);
+
+	// conditional intensity groups: how strong a hazard could get, 0 (none) to 3
+	const cig = (one: boolean, two: boolean, three: boolean) => (three ? 3 : two ? 2 : one ? 1 : 0);
+
 	return {
 		storm: storm * 100,
-		// environments that favour significant events (EF2+, 120 km/h+, 5 cm+)
-		sig: {
-			tornado: stp >= 2,
-			wind: (deep >= 25 && cape >= 1500) || Math.hypot(...w700) >= 28,
-			hail: ship >= 1.5,
+		cig: {
+			tornado: cig(stp >= 2, spin >= 3 && deep >= 20, spin >= 5 && deep >= 25 && lcl < 1200),
+			wind: cig(
+				(deep >= 25 && cape >= 1500) || flow >= 28,
+				cape >= 2500 && deep >= 20 && flow >= 18 && line >= 0.5,
+				cape >= 2500 && deep >= 25 && flow >= 18 && lapse >= 7.5,
+			),
+			hail: cig(
+				ship >= 1.5,
+				ship >= 3 && deep >= 20 && lapse >= 7,
+				ship >= 4 && cape >= 4500 && lapse >= 8,
+			),
 		},
+		// beyond these, CIG 3 is allowed even with a low probability
+		exceptional: { tornado: spin >= 10, wind: flow >= 32, hail: ship >= 7 },
 		tornado:
 			storm *
-			curve(stp * (1 + 0.5 * boundary), [
+			curve(spin, [
 				[0, 0],
 				[0.3, 2],
 				[1, 5],
@@ -238,18 +261,9 @@ export function assess({ cape, cin, rain, t2, td2, t700, t500, winds, boundary =
 				[5, 15],
 				[9, 30],
 			]),
-		wind: Math.max(
-			60 * extreme,
-			// strong-flow gales need lift and rain, not much instability
-			45 * clamp((Math.hypot(...w700) - 18) / 12) * clamp(cape / 200) * clamp(0.15 + rain / 2),
-			45 * storm * line,
-			storm *
-				Math.max(
-					clamp((deep - 5) / 15) * clamp(cape / 1200) * gusts,
-					// cool season: little CAPE, but a very strong flow aloft
-					45 * clamp((Math.hypot(...w700) - 18) / 12) * clamp(cape / 200),
-				),
-		),
+		stormWind,
+		// the wind map also shows gales of a low, which do not need thunderstorms
+		wind: Math.max(stormWind, 45 * clamp((flow - 18) / 12) * lift),
 		hail: Math.max(
 			60 * extreme,
 			storm *
@@ -316,17 +330,45 @@ function risk(h: Hourly, i: number, boundary: number) {
 }
 
 // SPC probability to category table, with the significant (hatched) upgrades
-type Sig = { tornado: boolean; wind: boolean; hail: boolean };
-function category(storm: number, tornado: number, wind: number, hail: number, sig: Sig): number {
-	// the lowest probabilities for Marginal, Slight, Enhanced, Moderate and High
-	const by = (p: number, limits: number[]) =>
-		limits.reduce((best, min, n) => (p >= min ? n + 2 : best), 0);
-	return Math.max(
-		storm >= 10 ? 1 : 0,
-		by(tornado, sig.tornado ? [2, 5, 10, 15, 30] : [2, 5, 10, 30, 60]),
-		by(wind, sig.wind ? [5, 15, 30, 45, 60] : [5, 15, 30, 60]),
-		by(hail, sig.hail ? [5, 15, 30, 45] : [5, 15, 30]),
-	);
+type Cig = { tornado: number; wind: number; hail: number };
+// category (1 TSTM … 6 High) for each probability step: without CIG, CIG 1, CIG 2, CIG 3
+const TABLE: Record<Hazard, [number, number[]][]> = {
+	tornado: [
+		[2, [2, 2, 3, 3]],
+		[5, [3, 3, 4, 4]],
+		[10, [3, 4, 4, 4]],
+		[15, [4, 4, 5, 5]],
+		[30, [4, 5, 6, 6]],
+		[45, [4, 5, 6, 6]],
+		[60, [4, 6, 6, 6]],
+	],
+	wind: [
+		[5, [2, 2, 3, 3]],
+		[15, [3, 3, 4, 4]],
+		[30, [4, 4, 5, 5]],
+		[45, [4, 5, 5, 6]],
+		[60, [4, 5, 6, 6]],
+	],
+	// hail alone never gives High
+	hail: [
+		[5, [2, 2, 3, 3]],
+		[15, [3, 3, 4, 4]],
+		[30, [4, 4, 5, 5]],
+		[45, [4, 5, 5, 5]],
+		[60, [4, 5, 5, 5]],
+	],
+};
+
+export function category(
+	storm: number,
+	tornado: number,
+	wind: number,
+	hail: number,
+	cig: Cig,
+): number {
+	const of = (hazard: Hazard, p: number) =>
+		TABLE[hazard].reduce((best, [min, row]) => (p >= min ? row[cig[hazard]] : best), 0);
+	return Math.max(storm >= 10 ? 1 : 0, of("tornado", tornado), of("wind", wind), of("hail", hail));
 }
 
 type ToUnits = (lon: number, lat: number) => readonly [number, number];
@@ -401,8 +443,9 @@ export function build(hourly: Hourly[], toUnits: ToUnits): Outlook {
 			hail: empty(),
 			rain: empty(),
 			flood: empty(),
+			stormWind: empty(),
 		};
-		const flags = { tornado: empty(), wind: empty(), hail: empty() };
+		const flags = { tornado: empty(), wind: empty(), hail: empty(), stormWind: empty() };
 		const from = start + day * 86400;
 		for (const [n, h] of hourly.entries()) {
 			let before = 0;
@@ -422,12 +465,23 @@ export function build(hourly: Hourly[], toUnits: ToUnits): Outlook {
 						raw.flood[n] = Math.max(raw.flood[n], ratio);
 					}
 				}
-				for (const key of ["storm", "tornado", "wind", "hail"] as const) {
+				for (const key of ["storm", "tornado", "wind", "hail", "stormWind"] as const) {
 					raw[key][n] = Math.max(raw[key][n], now[key] * (key === "storm" ? 1 : lead));
 				}
-				if (now.sig.tornado && now.tornado * lead >= 2) flags.tornado[n] = 1;
-				if (now.sig.wind && now.wind * lead >= 5) flags.wind[n] = 1;
-				if (now.sig.hail && now.hail * lead >= 5) flags.hail[n] = 1;
+				// CIG 3 needs some probability, unless the setup is exceptional
+				const group = (hazard: keyof Cig, p: number, least: number, three: number) => {
+					const value = now.cig[hazard];
+					if (p * lead < least) return 0;
+					return value === 3 && p * lead < three && !now.exceptional[hazard] ? 2 : value;
+				};
+				const set = (key: keyof typeof flags, value: number) => {
+					flags[key][n] = Math.max(flags[key][n], value);
+				};
+				set("tornado", group("tornado", now.tornado, 2, 10));
+				set("wind", group("wind", now.wind, 5, 45));
+				set("hail", group("hail", now.hail, 5, 0));
+				// gusts count for the general map only when a thunderstorm produces them
+				if (now.storm >= 40) set("stormWind", group("wind", now.stormWind, 5, 45));
 			});
 			raw.rain[n] = rainRatio(h, from, from + 86400) * (0.6 + 0.4 * lead);
 		}
@@ -440,11 +494,13 @@ export function build(hourly: Hourly[], toUnits: ToUnits): Outlook {
 			hail: spread(raw.hail, REACH[day]),
 			rain: spread(raw.rain, REACH[day]),
 			flood: spread(raw.flood, REACH[day]),
+			stormWind: spread(raw.stormWind, REACH[day]),
 		};
 		const hatched = {
 			tornado: spread(flags.tornado, REACH[day], false),
 			wind: spread(flags.wind, REACH[day], false),
 			hail: spread(flags.hail, REACH[day], false),
+			stormWind: spread(flags.stormWind, REACH[day], false),
 		};
 
 		// 3: the maps
@@ -455,11 +511,15 @@ export function build(hourly: Hourly[], toUnits: ToUnits): Outlook {
 			// storms with extreme rain: at most Enhanced (30 %)
 			const flood = near.flood[n];
 			const wet = flood >= 200 ? 30 : flood >= 100 ? 15 : flood >= 75 ? 5 : 0;
-			const any = Math.max(tornado, wind, hail, wet);
-			const strong = {
-				tornado: hatched.tornado[n] > 0,
-				wind: hatched.wind[n] > 0,
-				hail: hatched.hail[n] > 0,
+			// general risk: thunderstorm hazards only
+			const stormWind = near.stormWind[n];
+			const any = Math.max(tornado, stormWind, hail, wet);
+			// day 3 goes up to CIG 2, days 4 and 5 have none
+			const top = day < 2 ? 3 : day === 2 ? 2 : 0;
+			const cig = {
+				tornado: Math.min(top, hatched.tornado[n]),
+				wind: Math.min(top, hatched.stormWind[n]),
+				hail: Math.min(top, hatched.hail[n]),
 			};
 			out.rain.push(near.rain[n]);
 			out.tornado.push(tornado);
@@ -468,18 +528,17 @@ export function build(hourly: Hourly[], toUnits: ToUnits): Outlook {
 			// days 4 and 5 have only the 15 % and 30 % areas
 			out.any.push(day < 3 ? any : any >= 30 ? 30 : any >= 15 ? 15 : 0);
 			const level = Math.max(
-				category(near.storm[n], tornado, wind, hail, strong),
+				category(near.storm[n], tornado, stormWind, hail, cig),
 				flood >= 200 ? 4 : flood >= 100 ? 3 : flood >= 75 ? 2 : 0,
 			);
 			out.cat.push(day < 2 ? level : Math.min(level, 5));
 
-			// hatching is drawn on days 1–3 only
-			const any3 = strong.tornado || strong.wind || strong.hail;
-			marks.cat.push(day < 3 && any3 ? 100 : 0);
-			marks.tornado.push(strong.tornado ? 100 : 0);
-			marks.wind.push(strong.wind ? 100 : 0);
-			marks.hail.push(strong.hail ? 100 : 0);
-			marks.any.push(day < 3 && any3 ? 100 : 0);
+			const highest = Math.max(cig.tornado, cig.wind, cig.hail);
+			marks.cat.push(highest);
+			marks.any.push(highest);
+			marks.tornado.push(cig.tornado);
+			marks.wind.push(Math.min(top, hatched.wind[n]));
+			marks.hail.push(cig.hail);
 		}
 		return out;
 	});
@@ -490,7 +549,13 @@ export function build(hourly: Hourly[], toUnits: ToUnits): Outlook {
 			const hatched = sig[d][kind];
 			out[kind] = {
 				paths: areaPaths(day[kind], LEVELS[kind], toUnits),
-				hatch: hatched.length ? areaPaths(hatched, [level(50, "", "#000000")], toUnits)[0] : "",
+				hatch: hatched.length
+					? areaPaths(
+							hatched,
+							[1, 2, 3].map((n) => level(n, "", "#000000")),
+							toUnits,
+						)
+					: [],
 			};
 		}
 		return out;

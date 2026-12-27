@@ -68,7 +68,8 @@ const release_at = release.toISOString();
 if (!scheduled) {
 	await request(`severe_outlook?release_at=gt.${release_at}`, "DELETE");
 }
-await request("severe_outlook", "POST", { release_at, data });
+// a second scheduled run for the same release time replaces the first
+await request("severe_outlook", "POST", { release_at, data }, "resolution=merge-duplicates");
 // the archive keeps the first map of each day 1, so later runs never rewrite a forecast
 const day = new Date(data.start * 1000).toISOString().slice(0, 10);
 await request(

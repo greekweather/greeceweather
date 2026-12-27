@@ -58,11 +58,11 @@ export const SEVERE_NOTE = [
 const within = "σε απόσταση έως 40 km από ένα σημείο";
 
 /** What the colours and the hatching of each map stand for, in lines. */
-export const LEGEND: Record<Kind, { title: string; about: string[]; hatch: string[] }> = {
+export const LEGEND: Record<Kind, { title: string; about: string[]; cig: string[] }> = {
 	cat: {
 		title: "ΚΑΤΗΓΟΡΙΑ ΚΙΝΔΥΝΟΥ",
 		about: ["Επικίνδυνες καταιγίδες"],
-		hatch: ["Πιθανά σφοδρά φαινόμενα"],
+		cig: ["CIG 1: σφοδρά φαινόμενα", "CIG 2: πολύ σφοδρά", "CIG 3: ακραία"],
 	},
 	any: {
 		title: "ΕΠΙΚΙΝΔΥΝΑ ΦΑΙΝΟΜΕΝΑ",
@@ -73,26 +73,26 @@ export const LEGEND: Record<Kind, { title: string; about: string[]; hatch: strin
 			"ακραία βροχή",
 			within,
 		],
-		hatch: ["Πιθανά σφοδρά φαινόμενα"],
+		cig: ["CIG 1: σφοδρά φαινόμενα", "CIG 2: πολύ σφοδρά", "CIG 3: ακραία"],
 	},
 	tornado: {
 		title: "ΑΝΕΜΟΣΤΡΟΒΙΛΟΙ",
 		about: ["Πιθανότητα ανεμοστρόβιλου", within],
-		hatch: ["Πιθανός σφοδρός", "ανεμοστρόβιλος (F2+)"],
+		cig: ["CIG 1: ένταση F2+", "CIG 2: ένταση F3+", "CIG 3: ένταση F4+"],
 	},
 	wind: {
 		title: "ΑΝΕΜΟΙ",
 		about: ["Πιθανότητα ριπής ανέμου από 90 km/h", within],
-		hatch: ["Πιθανές σφοδρές ριπές", "(από 119 km/h)"],
+		cig: ["CIG 1: ριπές από 119 km/h", "CIG 2: ριπές από 140 km/h", "CIG 3: ριπές από 160 km/h"],
 	},
 	hail: {
 		title: "ΧΑΛΑΖΙ",
 		about: ["Πιθανότητα χαλαζιού από 2 cm", within],
-		hatch: ["Πιθανό σφοδρό χαλάζι", "(από 5 cm)"],
+		cig: ["CIG 1: χαλάζι από 5 cm", "CIG 2: χαλάζι από 8 cm", "CIG 3: χαλάζι από 12 cm"],
 	},
 	rain: {
 		title: "ΑΚΡΑΙΑ ΒΡΟΧΗ",
 		about: ["Ποσοστό του ορίου ακραίας βροχής", "(60 mm/3ω έως 170 mm/24ω)"],
-		hatch: [],
+		cig: [],
 	},
 };
