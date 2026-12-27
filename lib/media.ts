@@ -11,6 +11,12 @@ export type StorageFile = {
 	} | null;
 };
 
+// Name order for search results: photo, photo-2, photo-3, … photo-10
+export function compareImageNames(a: string, b: string): number {
+	const stem = (path: string) => path.slice(path.lastIndexOf("/") + 1).replace(/\.[^.]+$/, "");
+	return stem(a).localeCompare(stem(b), "en", { numeric: true, sensitivity: "base" });
+}
+
 // Every file of the image bucket, folders included, newest first.
 export async function listAllFiles(supabase: SupabaseClient, path = ""): Promise<StorageFile[]> {
 	const { data, error } = await supabase.storage.from("post-images").list(path, {

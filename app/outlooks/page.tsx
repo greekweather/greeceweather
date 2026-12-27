@@ -33,6 +33,12 @@ export default async function OutlooksPage() {
 
 			<PushToggle variant="card" />
 
+			<p>
+				<Link className="button secondary" href="/outlooks/severe">
+					Ισχυρές καταιγίδες (πειραματικός)
+				</Link>
+			</p>
+
 			{!latest ? (
 				<EmptyState>Δεν υπάρχει δημοσιευμένος χάρτης αυτή τη στιγμή</EmptyState>
 			) : (

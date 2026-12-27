@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import { useDuplicatePrompt } from "@/components/admin/DuplicatePrompt";
 import { findVisualDuplicate, indexUploaded } from "@/lib/image-hash";
 import { listImages, type StoredImage, uploadImage } from "@/lib/image-upload";
+import { compareImageNames } from "@/lib/media";
 import { count, pick } from "@/lib/plural";
 
 export function ImagePicker({
@@ -126,7 +127,9 @@ export function ImagePicker({
 
 	const needle = query.trim().toLowerCase();
 	const visible = needle
-		? images.filter((image) => image.path.toLowerCase().includes(needle))
+		? images
+				.filter((image) => image.path.toLowerCase().includes(needle))
+				.sort((a, b) => compareImageNames(a.path, b.path))
 		: images;
 
 	return (

@@ -1,7 +1,7 @@
 import { MediaLibrary } from "@/components/admin/MediaLibrary";
 import { Pagination } from "@/components/admin/Pagination";
 import { withVersion } from "@/lib/image-url";
-import { listAllFiles } from "@/lib/media";
+import { compareImageNames, listAllFiles } from "@/lib/media";
 import { pageSizeFor } from "@/lib/page-size";
 import { paginate } from "@/lib/pagination";
 import { createClient } from "@/lib/supabase/server";
@@ -28,7 +28,9 @@ export default async function MediaPage({
 
 	const needle = query.toLowerCase();
 	const matching = needle
-		? storageFiles.filter((file) => file.name.toLowerCase().includes(needle))
+		? storageFiles
+				.filter((file) => file.name.toLowerCase().includes(needle))
+				.sort((a, b) => compareImageNames(a.name, b.name))
 		: storageFiles;
 
 	const pager = paginate(matching, page, await pageSizeFor("media"));

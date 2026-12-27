@@ -1,0 +1,29 @@
+name: Severe outlook
+
+# Needs the repository secrets SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.
+on:
+  schedule:
+    - cron: "17 9,21 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install numpy eccodes ecmwf-opendata
+      - run: python scripts/severe-download.py
+      - run: node --max-old-space-size=4096 --experimental-strip-types scripts/severe-outlook.mjs
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
