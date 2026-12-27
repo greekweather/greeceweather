@@ -249,6 +249,8 @@ export function assess({ cape, cin, rain, t2, td2, t700, t500, winds, boundary =
 				ship >= 4 && cape >= 4500 && lapse >= 8,
 			),
 		},
+		// gales without thunderstorms: only the wind map shows these
+		gale: cig(flow >= 28, flow >= 34, flow >= 40),
 		// beyond these, CIG 3 is allowed even with a low probability
 		exceptional: { tornado: spin >= 10, wind: flow >= 32, hail: ship >= 7 },
 		tornado:
@@ -479,6 +481,7 @@ export function build(hourly: Hourly[], toUnits: ToUnits): Outlook {
 				};
 				set("tornado", group("tornado", now.tornado, 2, 10));
 				set("wind", group("wind", now.wind, 5, 45));
+				if (now.wind * lead >= 5) set("wind", now.gale);
 				set("hail", group("hail", now.hail, 5, 0));
 				// gusts count for the general map only when a thunderstorm produces them
 				if (now.storm >= 40) set("stormWind", group("wind", now.stormWind, 5, 45));
