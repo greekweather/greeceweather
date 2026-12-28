@@ -48,8 +48,8 @@ export const CATEGORY_LINES = [
 /** Printed at the foot of the general map's legend. */
 export const SEVERE_NOTE = [
 	"«Επικίνδυνο» θεωρείται χαλάζι από 2 cm,",
-	"ριπή από 90 km/h, βροχή από 60 mm/3ωρο",
-	"ή ανεμοστρόβιλος. Η διαγράμμιση δείχνει",
+	"ριπή από 90 km/h ή ανεμοστρόβιλος.",
+	"Η διαγράμμιση δείχνει",
 	"πιθανότητα για σφοδρά φαινόμενα (χαλάζι",
 	"από 5 cm, ριπές από 119 km/h ή",
 	"ανεμοστρόβιλος F2+).",
@@ -69,8 +69,7 @@ export const LEGEND: Record<Kind, { title: string; about: string[]; cig: string[
 		about: [
 			"Πιθανότητα για χαλάζι από 2 cm,",
 			"ριπή ανέμου από 90 km/h",
-			"ανεμοστρόβιλο ή καταιγίδα με",
-			"ακραία βροχή",
+			"ή ανεμοστρόβιλο",
 			within,
 		],
 		cig: ["CIG 1: πιθανά σφοδρά φαινόμενα", "CIG 2: πιθανά πολύ σφοδρά", "CIG 3: πιθανά ακραία"],
@@ -100,7 +99,7 @@ export const LEGEND: Record<Kind, { title: string; about: string[]; cig: string[
 	},
 	rain: {
 		title: "ΑΚΡΑΙΑ ΒΡΟΧΗ",
-		about: ["Βροχή καταιγίδων, ως % του ορίου", "(60 mm/3ω έως 170 mm/24ω)"],
+		about: ["Ποσοστό του ορίου ακραίας βροχής", "(60 mm/3ω έως 170 mm/24ω)"],
 		cig: [],
 	},
 };

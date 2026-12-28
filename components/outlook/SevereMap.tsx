@@ -7,15 +7,15 @@ import { CATEGORY_LINES, LEGEND, SEVERE_NOTE } from "@/lib/severe-text";
 const LEGEND_W = 250;
 const SWATCH = [
 	"M12 16l12 -16M26 16l12 -16",
-	"M11 0l12 16M17 0l12 16M23 0l12 16M27 0l12 16",
-	"M14 0v16M20 0v16M26 0v16M32 0v16",
+	"M12 16l12 -16M26 16l12 -16M12 0l12 16M26 0l12 16",
+	"M12 16l12 -16M26 16l12 -16M12 0l12 16M26 0l12 16M10 8h30",
 ];
 
-// each level looks different: sparse lines, then dense crossing lines, then a dark shade
+// thin, open lines keep the risk colour visible: each level adds one direction
 const PATTERNS = [
-	{ id: "severe-cig1", size: 14, turn: 45, shade: 0, edge: 1.8 },
-	{ id: "severe-cig2", size: 6, turn: -45, shade: 0, edge: 3 },
-	{ id: "severe-cig3", size: 6, turn: 0, shade: 0.45, edge: 4.5 },
+	{ id: "severe-cig1", turn: 45, edge: 1.8 },
+	{ id: "severe-cig2", turn: -45, edge: 3 },
+	{ id: "severe-cig3", turn: 0, edge: 4.5 },
 ];
 
 // a numbered badge on every outline, so the level can be read without the pattern
@@ -87,17 +87,16 @@ export function SevereMap({ area, kind, label }: { area?: Area; kind: Kind; labe
 				<clipPath id="severe-clip">
 					<rect x={left} y={top} width={width} height={height} />
 				</clipPath>
-				{PATTERNS.map(({ id, size, turn, shade }) => (
+				{PATTERNS.map(({ id, turn }) => (
 					<pattern
 						id={id}
 						key={id}
-						width={size * scale}
-						height={size * scale}
+						width={14 * scale}
+						height={14 * scale}
 						patternUnits="userSpaceOnUse"
 						patternTransform={`rotate(${turn})`}
 					>
-						<rect width={size * scale} height={size * scale} fill="#000" fillOpacity={shade} />
-						<line x1="0" y1="0" x2="0" y2={size * scale} stroke="#000" strokeWidth={2.4 * scale} />
+						<line x1="0" y1="0" x2="0" y2={14 * scale} stroke="#000" strokeWidth={2.4 * scale} />
 					</pattern>
 				))}
 			</defs>
@@ -145,7 +144,6 @@ export function SevereMap({ area, kind, label }: { area?: Area; kind: Kind; labe
 					<g transform={`translate(0 ${y + 4 + n * 21})`} key={text}>
 						{/* the swatch repeats the pattern of the map at legend size */}
 						<rect x={10} width={30} height={16} fill="#fff" />
-						<rect x={10} width={30} height={16} fill="#000" fillOpacity={PATTERNS[n].shade} />
 						<path d={SWATCH[n]} stroke="#000" strokeWidth={1.4} />
 						<rect x={10} width={30} height={16} fill="none" stroke="#000" strokeWidth={n + 1} />
 						<Badge n={n + 1} x={25} y={8} scale={0.75} />

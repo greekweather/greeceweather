@@ -24,6 +24,7 @@ export default async function OutlooksPage({
 }) {
 	const { map, day, kind, date } = await searchParams;
 	const named = map === "named";
+	const rain = map === "rain";
 	const past = /^\d{4}-\d{2}-\d{2}$/.test(date ?? "") ? date : undefined;
 	const [outlooks, severe, days] = await Promise.all([
 		getPublishedOutlooks(),
@@ -65,8 +66,11 @@ export default async function OutlooksPage({
 			<PushToggle variant="card" />
 
 			<nav className="tool-jump" aria-label="Χάρτης">
-				<Link className={named ? "button secondary" : "button"} href="/outlooks">
+				<Link className={named || rain ? "button secondary" : "button"} href="/outlooks">
 					Επικίνδυνες καταιγίδες
+				</Link>
+				<Link className={rain ? "button" : "button secondary"} href="/outlooks?map=rain">
+					Ακραία βροχή
 				</Link>
 				<Link className={named ? "button" : "button secondary"} href="/outlooks?map=named">
 					Ονοματοδοσία κακοκαιριών
@@ -74,7 +78,7 @@ export default async function OutlooksPage({
 			</nav>
 
 			{!named ? (
-				<SevereOutlook outlook={severe} day={day} kind={kind} date={past} />
+				<SevereOutlook outlook={severe} day={day} kind={kind} date={past} rain={rain} />
 			) : !latest ? (
 				<EmptyState>Δεν υπάρχει δημοσιευμένος χάρτης αυτή τη στιγμή</EmptyState>
 			) : (

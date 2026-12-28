@@ -21,6 +21,8 @@ const VARS = [
 	"wind_speed_500hPa",
 	"wind_direction_500hPa",
 	"convective_precipitation",
+	"temperature_850hPa",
+	"relative_humidity_700hPa",
 ];
 const MODELS = ["icon_seamless", "ecmwf_ifs025", "gfs_seamless"];
 

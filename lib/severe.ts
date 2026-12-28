@@ -71,8 +71,8 @@ export const LEVELS: Record<Kind, Level[]> = {
 
 /** The maps SPC issues for each day (0 = day 1). */
 export function kindsFor(day: number): Kind[] {
-	if (day < 2) return ["cat", "tornado", "wind", "hail", "rain"];
-	return day === 2 ? ["cat", "any", "rain"] : ["any", "rain"];
+	if (day < 2) return ["cat", "tornado", "wind", "hail"];
+	return day === 2 ? ["cat", "any"] : ["any"];
 }
 
 // weights: ICON leads on shear and wind, ECMWF and GFS on instability and rain
@@ -140,6 +140,8 @@ export type Setup = {
 	winds: [number, number][];
 	/** 0–1: a front, dry line or convergence zone nearby */
 	boundary?: number;
+	t850?: number;
+	rh700?: number;
 };
 
 // excessive rain: √(1200 × hours) mm, never less than 60 mm
@@ -169,8 +171,50 @@ function rainRatio(h: Hourly, from: number, to: number): number {
 	return total ? sum / total : 0;
 }
 
+// Downdraft CAPE (J/kg): a saturated parcel from 700 hPa sinks to the ground along a moist
+// adiabat; the colder it stays than its surroundings, the harder it falls
+export function dcape(t2: number, t850: number, t700: number, rh: number): number {
+	const h = Math.min(100, Math.max(5, rh));
+	// its starting temperature is the wet bulb (Stull's formula)
+	let parcel =
+		t700 * Math.atan(0.151977 * Math.sqrt(h + 8.313659)) +
+		Math.atan(t700 + h) -
+		Math.atan(h - 1.676331) +
+		0.00391838 * h ** 1.5 * Math.atan(0.023101 * h) -
+		4.686035 +
+		273.15;
+	let energy = 0;
+	for (let p = 700; p < 1000; p += 25) {
+		const next = p + 25;
+		const vapour = 6.112 * Math.exp((17.67 * (parcel - 273.15)) / (parcel - 29.65));
+		const mixing = (0.622 * vapour) / (p - vapour);
+		const rise =
+			(287 * parcel + 2.5e6 * mixing) /
+			(1004 + (2.5e6 ** 2 * mixing * 0.622) / (287 * parcel ** 2));
+		parcel += rise * Math.log(next / p);
+		const around =
+			next <= 850
+				? t700 + ((t850 - t700) * (next - 700)) / 150
+				: t850 + ((t2 - t850) * (next - 850)) / 150;
+		energy += 287 * Math.max(0, around + 273.15 - parcel) * Math.log(next / p);
+	}
+	return energy;
+}
+
 /** Probabilities (%) of a thunderstorm and of each hazard near a point. */
-export function assess({ cape, cin, rain, t2, td2, t700, t500, winds, boundary = 0 }: Setup) {
+export function assess({
+	cape,
+	cin,
+	rain,
+	t2,
+	td2,
+	t700,
+	t500,
+	winds,
+	boundary = 0,
+	t850,
+	rh700 = 50,
+}: Setup) {
 	const [w0, w850, w700, w500] = winds;
 	const su = w500[0] - w0[0];
 	const sv = w500[1] - w0[1];
@@ -210,7 +254,6 @@ export function assess({ cape, cin, rain, t2, td2, t700, t500, winds, boundary =
 
 	const storm =
 		clamp(cape / 500) * clamp(0.15 + rain / 2) * clamp(1.2 - (cin * (1 - 0.5 * boundary)) / 200);
-	const gusts = 15 + 15 * clamp((t2 - td2) / 15) + 30 * clamp((Math.hypot(...w700) - 12) / 18);
 
 	// high-end setups: strong instability, shear and hail parameter together
 	const extreme = storm * clamp(ship - 1) * clamp((deep - 14) / 10) * clamp((cape - 1500) / 1500);
@@ -223,12 +266,31 @@ export function assess({ cape, cin, rain, t2, td2, t700, t500, winds, boundary =
 
 	const flow = Math.hypot(...w700);
 	const spin = stp * (1 + 0.5 * boundary);
-	// gusts that come out of thunderstorms
-	const stormWind = Math.max(
-		60 * extreme,
-		45 * storm * line,
-		storm * clamp((deep - 5) / 15) * clamp(cape / 1200) * gusts,
-	);
+	// Convective gust: the downdraft's negative buoyancy (DCAPE, about half of it realised)
+	// plus the momentum it brings down from 700 hPa
+	const energy = dcape(t2, t850 ?? (t2 + t700) / 2, t700, rh700);
+	const gust = Math.sqrt(energy + (0.7 * flow) ** 2);
+	// the wind a low gives without any storm: mixed down from the surface and 850 hPa
+	const background = Math.max(1.6 * Math.hypot(...w0), Math.hypot(...w850));
+	// 0 when the storm adds nothing to the low's own wind, 1 when it adds 10 m/s or more
+	const downdraft = clamp((gust - background - 3) / 7);
+	const organised = 0.5 + 0.5 * clamp((deep - 8) / 12);
+	const stormWind =
+		downdraft *
+		Math.max(
+			60 * extreme,
+			45 * storm * line,
+			storm *
+				organised *
+				curve(gust, [
+					[20, 0],
+					[25, 5],
+					[29, 15],
+					[33, 30],
+					[37, 45],
+					[42, 60],
+				]),
+		);
 
 	// conditional intensity groups: how strong a hazard could get, 0 (none) to 3
 	const cig = (one: boolean, two: boolean, three: boolean) => (three ? 3 : two ? 2 : one ? 1 : 0);
@@ -238,9 +300,9 @@ export function assess({ cape, cin, rain, t2, td2, t700, t500, winds, boundary =
 		cig: {
 			tornado: cig(stp >= 2, spin >= 3 && deep >= 20, spin >= 5 && deep >= 25 && lcl < 1200),
 			wind: cig(
-				(deep >= 25 && cape >= 1500) || flow >= 28,
-				cape >= 2500 && deep >= 20 && flow >= 18 && line >= 0.5,
-				cape >= 2500 && deep >= 25 && flow >= 18 && lapse >= 7.5,
+				downdraft > 0 && deep >= 25 && cape >= 1500,
+				downdraft > 0 && cape >= 2500 && deep >= 20 && flow >= 18 && line >= 0.5,
+				downdraft > 0 && cape >= 2500 && deep >= 25 && flow >= 18 && lapse >= 7.5,
 			),
 			hail: cig(
 				ship >= 1.5,
@@ -315,6 +377,8 @@ function backBuilding(h: Hourly, i: number): number {
 function risk(h: Hourly, i: number, boundary: number) {
 	const get = (name: string, fallback: number) => blend(h, name, i, INSTABILITY) ?? fallback;
 	return assess({
+		t850: get("temperature_850hPa", get("temperature_2m", 20) - 10),
+		rh700: get("relative_humidity_700hPa", 50),
 		boundary,
 		cape: get("cape", 0),
 		cin: Math.abs(get("convective_inhibition", 0)),
@@ -439,33 +503,19 @@ export function build(hourly: Hourly[], toUnits: ToUnits): Outlook {
 			tornado: empty(),
 			wind: empty(),
 			hail: empty(),
-			flood: empty(),
+			rain: empty(),
 			stormWind: empty(),
 		};
 		const flags = { tornado: empty(), wind: empty(), hail: empty(), stormWind: empty() };
 		const from = start + day * 86400;
 		for (const [n, h] of hourly.entries()) {
-			let before = 0;
 			h.time.forEach((time, i) => {
 				if (time < from || time >= from + 86400) return;
 				const now = risk(h, i, boundaryAt(hourly, n, i));
-				// heavy rain counts for thunderstorms only when they happen at the same time:
-				// likely storms with enough instability, or mostly convective rain
-				const storm = Math.max(before, now.storm);
-				before = now.storm;
 				// only what thunderstorms produce goes on the maps
 				if (now.storm < 40) {
 					now.wind = 0;
 					now.stormWind = 0;
-				}
-				if (storm >= 40) {
-					const cape = blend(h, "cape", i, INSTABILITY) ?? 0;
-					const total = blend(h, "precipitation", i, INSTABILITY) ?? 0;
-					const convective = blend(h, "convective_precipitation", i, INSTABILITY) ?? 0;
-					if (cape >= 500 || (total > 0 && convective >= 0.5 * total)) {
-						const ratio = rainRatio(h, time - 1, time) * (0.6 + 0.4 * lead);
-						raw.flood[n] = Math.max(raw.flood[n], ratio);
-					}
 				}
 				for (const key of ["storm", "tornado", "wind", "hail", "stormWind"] as const) {
 					raw[key][n] = Math.max(raw[key][n], now[key] * (key === "storm" ? 1 : lead));
@@ -485,6 +535,7 @@ export function build(hourly: Hourly[], toUnits: ToUnits): Outlook {
 				// gusts count for the general map only when a thunderstorm produces them
 				if (now.storm >= 40) set("stormWind", group("wind", now.stormWind, 5, 45));
 			});
+			raw.rain[n] = rainRatio(h, from, from + 86400) * (0.6 + 0.4 * lead);
 		}
 
 		// 2: a model can put a storm in the wrong place, so spread every value around its point
@@ -493,7 +544,7 @@ export function build(hourly: Hourly[], toUnits: ToUnits): Outlook {
 			tornado: spread(raw.tornado, REACH[day]),
 			wind: spread(raw.wind, REACH[day]),
 			hail: spread(raw.hail, REACH[day]),
-			flood: spread(raw.flood, REACH[day]),
+			rain: spread(raw.rain, REACH[day]),
 			stormWind: spread(raw.stormWind, REACH[day]),
 		};
 		const hatched = {
@@ -508,12 +559,9 @@ export function build(hourly: Hourly[], toUnits: ToUnits): Outlook {
 			const tornado = near.tornado[n];
 			const wind = near.wind[n];
 			const hail = near.hail[n];
-			// storms with extreme rain: at most Enhanced (30 %)
-			const flood = near.flood[n];
-			const wet = flood >= 200 ? 30 : flood >= 100 ? 15 : flood >= 75 ? 5 : 0;
 			// general risk: thunderstorm hazards only
 			const stormWind = near.stormWind[n];
-			const any = Math.max(tornado, stormWind, hail, wet);
+			const any = Math.max(tornado, stormWind, hail);
 			// day 3 goes up to CIG 2, days 4 and 5 have none
 			const top = day < 2 ? 3 : day === 2 ? 2 : 0;
 			const cig = {
@@ -521,16 +569,13 @@ export function build(hourly: Hourly[], toUnits: ToUnits): Outlook {
 				wind: Math.min(top, hatched.stormWind[n]),
 				hail: Math.min(top, hatched.hail[n]),
 			};
-			out.rain.push(flood);
+			out.rain.push(near.rain[n]);
 			out.tornado.push(tornado);
 			out.wind.push(wind);
 			out.hail.push(hail);
 			// days 4 and 5 have only the 15 % and 30 % areas
 			out.any.push(day < 3 ? any : any >= 30 ? 30 : any >= 15 ? 15 : 0);
-			const level = Math.max(
-				category(near.storm[n], tornado, stormWind, hail, cig),
-				flood >= 200 ? 4 : flood >= 100 ? 3 : flood >= 75 ? 2 : 0,
-			);
+			const level = category(near.storm[n], tornado, stormWind, hail, cig);
 			out.cat.push(day < 2 ? level : Math.min(level, 5));
 
 			const highest = Math.max(cig.tornado, cig.wind, cig.hail);
@@ -545,7 +590,7 @@ export function build(hourly: Hourly[], toUnits: ToUnits): Outlook {
 
 	const drawn = days.map((day, d) => {
 		const out: Partial<Record<Kind, Area>> = {};
-		for (const kind of kindsFor(d)) {
+		for (const kind of [...kindsFor(d), "rain" as const]) {
 			const hatched = sig[d][kind];
 			out[kind] = {
 				paths: areaPaths(day[kind], LEVELS[kind], toUnits),

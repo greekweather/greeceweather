@@ -13,7 +13,7 @@ LEVELS = [850, 700, 500]
 MODELS = ["icon", "ecmwf", "gfs"]
 # the models download at the same time, but GRIB decoding is done by one thread at a time
 GRIB = threading.Lock()
-FIELDS = ["cape", "cin", "tp", "cp", "2t", "2d", "u10", "v10", "t700", "t500"] + [f"{c}{l}" for c in "uv" for l in LEVELS]
+FIELDS = ["cape", "cin", "tp", "cp", "2t", "2d", "u10", "v10", "t700", "t500", "t850", "r700"] + [f"{c}{l}" for c in "uv" for l in LEVELS]
 
 now = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=8)
 RUN = now.replace(hour=12 if now.hour >= 12 else 0, minute=0, second=0, microsecond=0)
@@ -62,7 +62,7 @@ def messages(path):
 def field_of(gid):
     name, level = ec.codes_get(gid, "shortName"), ec.codes_get(gid, "level")
     name = {"10u": "u10", "10v": "v10", "mucape": "cape", "acpcp": "cp"}.get(name, name)
-    return f"{name}{level}" if name in ("u", "v", "t") else name
+    return f"{name}{level}" if name in ("u", "v", "t", "r") else name
 
 def unit_vectors(lat, lon):
     lat, lon = np.radians(lat), np.radians(lon)
@@ -100,7 +100,7 @@ def icon():
 
     def job(item):
         field, step = item
-        return fetch(single.get(field) or f"{field[0].upper()}/lvt1/100/lv1/{int(field[1:]) * 100}", step)
+        return fetch(single.get(field) or f"{dict(r='RELHUM').get(field[0], field[0].upper())}/lvt1/100/lv1/{int(field[1:]) * 100}", step)
 
     with ThreadPoolExecutor(8) as pool:
         for (field, step), raw in zip(jobs, pool.map(job, jobs)):
@@ -112,7 +112,7 @@ def ecmwf():
     client = Client()
     common = dict(date=RUN.strftime("%Y%m%d"), time=RUN.hour, type="fc", step=STEPS)
     client.retrieve(**common, param=["mucape", "tp", "2t", "2d", "10u", "10v"], target="sfc.grib2")
-    client.retrieve(**common, param=["u", "v", "t"], levelist=LEVELS, target="pl.grib2")
+    client.retrieve(**common, param=["u", "v", "t", "r"], levelist=LEVELS, target="pl.grib2")
     with GRIB:
         for path in ("sfc.grib2", "pl.grib2"):
             for gid in messages(path):
@@ -121,7 +121,7 @@ def ecmwf():
                     put(field, "ecmwf", ec.codes_get(gid, "endStep"), gid)
 
 def gfs():
-    names = "CAPE CIN APCP ACPCP TMP DPT UGRD VGRD".split()
+    names = "CAPE CIN APCP ACPCP TMP DPT UGRD VGRD RH".split()
     levels = "surface 2_m_above_ground 10_m_above_ground 850_mb 700_mb 500_mb".split()
     query = "".join(f"&var_{n}=on" for n in names) + "".join(f"&lev_{l}=on" for l in levels)
     for step in STEPS:
@@ -157,7 +157,7 @@ if len(ready) < 2:
     raise SystemExit(f"only {ready} available: the previous map stays")
 
 # units, and totals since the start turned into 3-hour amounts
-for field in ("2t", "2d", "t700", "t500"):
+for field in ("2t", "2d", "t700", "t500", "t850"):
     data[field] -= 273.15
 data["tp"][MODELS.index("ecmwf")] *= 1000
 for field in ("tp", "cp"):
@@ -169,7 +169,7 @@ def polar(level):
     return [np.hypot(u, v), (270 - np.degrees(np.arctan2(v, u))) % 360]
 
 out = [data["cape"], data["cin"], data["tp"], data["2t"], data["2d"], *polar("10"), *polar("850")]
-out += [data["t700"], data["t500"], *polar("700"), *polar("500"), data["cp"]]
+out += [data["t700"], data["t500"], *polar("700"), *polar("500"), data["cp"], data["t850"], data["r700"]]
 # order must match VARS in lib/severe.ts
 np.stack(out).astype("float32").tofile("severe.bin")
 json.dump({"times": [int(RUN.timestamp()) + 3600 * s for s in STEPS]}, open("severe.json", "w"))
