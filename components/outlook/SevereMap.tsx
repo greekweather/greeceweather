@@ -140,7 +140,7 @@ export function SevereMap({ area, kind, label }: { area?: Area; kind: Kind; labe
 				</text>
 				{about}
 				{rows}
-				{legend.cig.map((text, n) => (
+				{legend.cig?.map((text, n) => (
 					<g transform={`translate(0 ${y + 4 + n * 21})`} key={text}>
 						{/* the swatch repeats the pattern of the map at legend size */}
 						<rect x={10} width={30} height={16} fill="#fff" />
@@ -150,7 +150,7 @@ export function SevereMap({ area, kind, label }: { area?: Area; kind: Kind; labe
 						{lines([text], 48, 12, 10.5)}
 					</g>
 				))}
-				{kind === "cat" && lines(SEVERE_NOTE, 10, 478, 10)}
+				{kind === "cat" && lines(SEVERE_NOTE, 10, 478, 12)}
 			</g>
 		</svg>
 	);

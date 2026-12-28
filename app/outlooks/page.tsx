@@ -14,7 +14,7 @@ import { getArchivedOutlook, getSevereOutlook, listArchiveDays } from "@/lib/sev
 export const metadata: Metadata = {
 	title: "Χάρτες · GreeceWeather",
 	description:
-		"Ανεπίσημοι χάρτες για την ανάπτυξη καταιγίδων και χαμηλών πιέσεων στη Μεσόγειο και την Ευρώπη.",
+		"Ανεπίσημοι χάρτες για την ανάπτυξη καταιγίδων και βαρομετρικών χαμηλών στη Μεσόγειο και την Ευρώπη.",
 };
 
 export default async function OutlooksPage({

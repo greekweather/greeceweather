@@ -30,11 +30,11 @@ const prob = (min: number, color: string) => level(min, `${min}%`, color);
 export const LEVELS: Record<Kind, Level[]> = {
 	cat: [
 		level(1, "Καταιγίδες (TSTM)", "#8fd67f"),
-		level(2, "1 · Marginal", "#3f8f4a"),
-		level(3, "2 · Slight", "#ffe066"),
-		level(4, "3 · Enhanced", "#ffa366"),
-		level(5, "4 · Moderate", "#e06666"),
-		level(6, "5 · High", "#ee99ee"),
+		level(2, "1 · Οριακή", "#3f8f4a"),
+		level(3, "2 · Μικρή", "#ffe066"),
+		level(4, "3 · Αυξημένη", "#ffa366"),
+		level(5, "4 · Μέτρια", "#e06666"),
+		level(6, "5 · Υψηλή", "#ee99ee"),
 	],
 	tornado: [
 		prob(2, "#008b00"),
@@ -578,9 +578,8 @@ export function build(hourly: Hourly[], toUnits: ToUnits): Outlook {
 			const level = category(near.storm[n], tornado, stormWind, hail, cig);
 			out.cat.push(day < 2 ? level : Math.min(level, 5));
 
-			const highest = Math.max(cig.tornado, cig.wind, cig.hail);
-			marks.cat.push(highest);
-			marks.any.push(highest);
+			marks.cat.push(0);
+			marks.any.push(0);
 			marks.tornado.push(cig.tornado);
 			marks.wind.push(Math.min(top, hatched.wind[n]));
 			marks.hail.push(cig.hail);
