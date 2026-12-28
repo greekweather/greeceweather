@@ -11,9 +11,6 @@ on:
         type: boolean
         default: false
 
-concurrency:
-  group: severe-outlook
-
 permissions:
   contents: read
 
@@ -36,5 +33,6 @@ jobs:
       - run: node --max-old-space-size=4096 --experimental-strip-types scripts/severe-outlook.mjs
         env:
           SCHEDULED: ${{ github.event_name == 'schedule' || inputs.scheduled == true }}
+          BACKUP: ${{ github.event_name == 'schedule' }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}

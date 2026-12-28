@@ -57,19 +57,30 @@ async function request(path, method, body, prefer) {
 		body: body && JSON.stringify(body),
 	});
 	if (!response.ok) throw new Error(`${path}: ${response.status} ${await response.text()}`);
+	return response;
 }
 
-// Scheduled runs (08:17 and 20:17 UTC) save a draft that the site shows from 09:00 and 21:00.
-// Manual runs, and scheduled runs that are late, are shown at once.
+// Scheduled runs belong to a slot: the map shows at 09:00 or 21:00 UTC, or at once when the
+// run is later than that. Manual runs show at once and leave the scheduled maps alone.
 const now = new Date();
-const scheduled = process.env.SCHEDULED === "true" && [8, 20].includes(now.getUTCHours());
-const release = scheduled ? new Date(now.getTime() + 3600000 - (now.getTime() % 3600000)) : now;
-const release_at = release.toISOString();
+const hour = 3600000;
+const half = 12 * hour;
+const slot = new Date(Math.floor((now.getTime() - 8 * hour) / half) * half + 9 * hour);
+const release_at = (process.env.SCHEDULED === "true" ? slot : now).toISOString();
 
-// a manual run replaces a draft that is still waiting
-if (!scheduled) {
-	await request(`severe_outlook?release_at=gt.${release_at}`, "DELETE");
+// GitHub's own schedule is only a backup: it does nothing when the slot already has its map
+if (process.env.BACKUP === "true") {
+	const found = await request(
+		`severe_outlook?select=release_at&release_at=eq.${release_at}`,
+		"GET",
+	);
+	// drafts are included, because this key sees every row
+	if ((await found.json()).length) {
+		console.log("the slot already has a map, visible from", release_at);
+		process.exit(0);
+	}
 }
+
 // a second scheduled run for the same release time replaces the first
 await request("severe_outlook", "POST", { release_at, data }, "resolution=merge-duplicates");
 // the archive keeps the first map of each day 1, so later runs never rewrite a forecast
