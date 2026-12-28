@@ -82,7 +82,7 @@ export const LEGEND: Record<Kind, { title: string; about: string[]; cig: string[
 	},
 	wind: {
 		title: "ΑΝΕΜΟΙ",
-		about: ["Πιθανότητα ριπής ανέμου από 90 km/h", within],
+		about: ["Πιθανότητα ριπής ανέμου από", "90 km/h από καταιγίδα", within],
 		cig: [
 			"CIG 1: πιθανές ριπές από 119 km/h",
 			"CIG 2: πιθανές ριπές από 140 km/h",
@@ -100,7 +100,7 @@ export const LEGEND: Record<Kind, { title: string; about: string[]; cig: string[
 	},
 	rain: {
 		title: "ΑΚΡΑΙΑ ΒΡΟΧΗ",
-		about: ["Ποσοστό του ορίου ακραίας βροχής", "(60 mm/3ω έως 170 mm/24ω)"],
+		about: ["Βροχή καταιγίδων, ως % του ορίου", "(60 mm/3ω έως 170 mm/24ω)"],
 		cig: [],
 	},
 };

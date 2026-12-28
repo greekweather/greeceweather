@@ -223,7 +223,6 @@ export function assess({ cape, cin, rain, t2, td2, t700, t500, winds, boundary =
 
 	const flow = Math.hypot(...w700);
 	const spin = stp * (1 + 0.5 * boundary);
-	const lift = clamp(0.15 + rain / 2);
 	// gusts that come out of thunderstorms
 	const stormWind = Math.max(
 		60 * extreme,
@@ -249,8 +248,6 @@ export function assess({ cape, cin, rain, t2, td2, t700, t500, winds, boundary =
 				ship >= 4 && cape >= 4500 && lapse >= 8,
 			),
 		},
-		// gales without thunderstorms: only the wind map shows these
-		gale: cig(flow >= 28, flow >= 34, flow >= 40),
 		// beyond these, CIG 3 is allowed even with a low probability
 		exceptional: { tornado: spin >= 10, wind: flow >= 32, hail: ship >= 7 },
 		tornado:
@@ -264,8 +261,7 @@ export function assess({ cape, cin, rain, t2, td2, t700, t500, winds, boundary =
 				[9, 30],
 			]),
 		stormWind,
-		// the wind map also shows gales of a low, which do not need thunderstorms
-		wind: Math.max(stormWind, 45 * clamp((flow - 18) / 12) * lift),
+		wind: stormWind,
 		hail: Math.max(
 			60 * extreme,
 			storm *
@@ -443,7 +439,6 @@ export function build(hourly: Hourly[], toUnits: ToUnits): Outlook {
 			tornado: empty(),
 			wind: empty(),
 			hail: empty(),
-			rain: empty(),
 			flood: empty(),
 			stormWind: empty(),
 		};
@@ -458,6 +453,11 @@ export function build(hourly: Hourly[], toUnits: ToUnits): Outlook {
 				// likely storms with enough instability, or mostly convective rain
 				const storm = Math.max(before, now.storm);
 				before = now.storm;
+				// only what thunderstorms produce goes on the maps
+				if (now.storm < 40) {
+					now.wind = 0;
+					now.stormWind = 0;
+				}
 				if (storm >= 40) {
 					const cape = blend(h, "cape", i, INSTABILITY) ?? 0;
 					const total = blend(h, "precipitation", i, INSTABILITY) ?? 0;
@@ -481,12 +481,10 @@ export function build(hourly: Hourly[], toUnits: ToUnits): Outlook {
 				};
 				set("tornado", group("tornado", now.tornado, 2, 10));
 				set("wind", group("wind", now.wind, 5, 45));
-				if (now.wind * lead >= 5) set("wind", now.gale);
 				set("hail", group("hail", now.hail, 5, 0));
 				// gusts count for the general map only when a thunderstorm produces them
 				if (now.storm >= 40) set("stormWind", group("wind", now.stormWind, 5, 45));
 			});
-			raw.rain[n] = rainRatio(h, from, from + 86400) * (0.6 + 0.4 * lead);
 		}
 
 		// 2: a model can put a storm in the wrong place, so spread every value around its point
@@ -495,7 +493,6 @@ export function build(hourly: Hourly[], toUnits: ToUnits): Outlook {
 			tornado: spread(raw.tornado, REACH[day]),
 			wind: spread(raw.wind, REACH[day]),
 			hail: spread(raw.hail, REACH[day]),
-			rain: spread(raw.rain, REACH[day]),
 			flood: spread(raw.flood, REACH[day]),
 			stormWind: spread(raw.stormWind, REACH[day]),
 		};
@@ -524,7 +521,7 @@ export function build(hourly: Hourly[], toUnits: ToUnits): Outlook {
 				wind: Math.min(top, hatched.stormWind[n]),
 				hail: Math.min(top, hatched.hail[n]),
 			};
-			out.rain.push(near.rain[n]);
+			out.rain.push(flood);
 			out.tornado.push(tornado);
 			out.wind.push(wind);
 			out.hail.push(hail);
