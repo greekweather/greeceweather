@@ -51,6 +51,14 @@ export default async function OutlooksPage({
 			dateKey: d,
 			label: d.split("-").reverse().join("/"),
 		})),
+		...days.map((d) => ({
+			id: `rain-${d}`,
+			title: "Ακραία βροχή",
+			slug: `rain-${d}`,
+			href: `/outlooks?map=rain&date=${d}`,
+			dateKey: d,
+			label: d.split("-").reverse().join("/"),
+		})),
 	].sort((a, b) => b.dateKey.localeCompare(a.dateKey));
 
 	return (

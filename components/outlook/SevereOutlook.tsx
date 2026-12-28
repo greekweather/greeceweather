@@ -58,8 +58,8 @@ export function SevereOutlook({
 				{rain ? "Ακραία βροχή στην Ευρώπη" : "Πιθανότητα επικίνδυνων καταιγίδων στην Ευρώπη"}
 			</h2>
 			<p className="post-meta">
-				Ισχύει {when.format(start)} – {when.format(start + 86400000)} · Έκδοση{" "}
-				{when.format(new Date(outlook.issued))}
+				Έκδοση: {when.format(new Date(outlook.issued))} · Ισχύει {when.format(start)} –{" "}
+				{when.format(start + 86400000)}
 			</p>
 
 			<nav className="tool-jump" aria-label="Ημέρα">
@@ -74,18 +74,20 @@ export function SevereOutlook({
 					</Link>
 				))}
 			</nav>
-			<nav className="tool-jump" aria-label="Είδος χάρτη" hidden={rain}>
-				{kindsFor(index).map((k) => (
-					<Link
-						className={button(k === kind)}
-						href={`?day=${index + 1}&kind=${k}${keep}`}
-						scroll={false}
-						key={k}
-					>
-						{NAMES[k]}
-					</Link>
-				))}
-			</nav>
+			{!rain && (
+				<nav className="tool-jump" aria-label="Είδος χάρτη">
+					{kindsFor(index).map((k) => (
+						<Link
+							className={button(k === kind)}
+							href={`?day=${index + 1}&kind=${k}${keep}`}
+							scroll={false}
+							key={k}
+						>
+							{NAMES[k]}
+						</Link>
+					))}
+				</nav>
+			)}
 
 			<OutlookViewer fileName={`severe-day${index + 1}-${kind}`}>
 				<SevereMap
