@@ -7,6 +7,8 @@ import { requireAdmin } from "@/lib/auth";
 import { bannerUrlError, parseBannerSchedule, parseForecastEntries } from "@/lib/banner";
 import { athensLocalToUTC } from "@/lib/date";
 import { log, safeError } from "@/lib/log";
+import { savePostTags } from "@/lib/post-tags";
+import { postVersion } from "@/lib/post-version";
 import { sendPendingNotifications } from "@/lib/push-notify";
 import { readPushOption } from "@/lib/push-option";
 import { followSlugChange } from "@/lib/slug-change";
@@ -96,6 +98,11 @@ export async function refreshAfterImageRenameAction(slugs: string[]) {
 	revalidatePath("/admin/posts");
 }
 
+// In words: why the database refused a save.
+function saveError(error: { code?: string; message: string }) {
+	return error.code === "23505" ? "Το slug χρησιμοποιείται ήδη από άλλο άρθρο." : error.message;
+}
+
 export async function createPostAction(formData: FormData) {
 	await requireAdmin();
 
@@ -108,15 +115,15 @@ export async function createPostAction(formData: FormData) {
 	const tagIds = getTagIds(formData);
 
 	if (input.published && tagIds.length === 0) {
-		throw new Error("Για δημοσίευση απαιτείται τουλάχιστον μία ετικέτα.");
+		return { error: "Για δημοσίευση απαιτείται τουλάχιστον μία ετικέτα." };
 	}
 
 	if (input.published && !input.image_url.trim()) {
-		throw new Error("Για δημοσίευση απαιτείται εικόνα άρθρου.");
+		return { error: "Για δημοσίευση απαιτείται εικόνα άρθρου." };
 	}
 
 	if (input.published && !input.slug.trim()) {
-		throw new Error("Για δημοσίευση απαιτείται slug άρθρου.");
+		return { error: "Για δημοσίευση απαιτείται slug άρθρου." };
 	}
 
 	const supabase = await createClient();
@@ -147,20 +154,14 @@ export async function createPostAction(formData: FormData) {
 		.single();
 
 	if (error) {
-		throw new Error(error.message);
+		return { error: saveError(error) };
 	}
 
-	if (tagIds.length > 0) {
-		const { error: tagError } = await supabase.from("post_tags").insert(
-			tagIds.map((tagId) => ({
-				post_id: data.id,
-				tag_id: tagId,
-			})),
-		);
+	const tagError = await savePostTags(supabase, data.id, tagIds);
 
-		if (tagError) {
-			throw new Error(tagError.message);
-		}
+	if (tagError) {
+		// the article exists now: the id makes the next try update it, not add a second one
+		return { id: data.id as string, error: saveError(tagError) };
 	}
 
 	revalidatePath("/");
@@ -183,22 +184,22 @@ export async function updatePostAction(formData: FormData) {
 	const id = String(formData.get("id") ?? "");
 
 	if (!id) {
-		throw new Error("Μη έγκυρο άρθρο.");
+		return { error: "Μη έγκυρο άρθρο." };
 	}
 
 	const input = formDataToInput(formData);
 	const tagIds = getTagIds(formData);
 
 	if (input.published && tagIds.length === 0) {
-		throw new Error("Για δημοσίευση απαιτείται τουλάχιστον μία ετικέτα.");
+		return { error: "Για δημοσίευση απαιτείται τουλάχιστον μία ετικέτα." };
 	}
 
 	if (input.published && !input.image_url.trim()) {
-		throw new Error("Για δημοσίευση απαιτείται εικόνα άρθρου.");
+		return { error: "Για δημοσίευση απαιτείται εικόνα άρθρου." };
 	}
 
 	if (input.published && !input.slug.trim()) {
-		throw new Error("Για δημοσίευση απαιτείται slug άρθρου.");
+		return { error: "Για δημοσίευση απαιτείται slug άρθρου." };
 	}
 
 	const supabase = await createClient();
@@ -213,12 +214,25 @@ export async function updatePostAction(formData: FormData) {
 
 	const { data: existingPost, error: existingPostError } = await supabase
 		.from("posts")
-		.select("slug")
+		.select("slug,published,title,description,content")
 		.eq("id", id)
 		.single();
 
 	if (existingPostError || !existingPost) {
-		throw new Error(existingPostError?.message ?? "Το άρθρο δεν βρέθηκε.");
+		return { error: existingPostError?.message ?? "Το άρθρο δεν βρέθηκε." };
+	}
+
+	// opened before someone else saved it: a draft saves itself in the background, so only a
+	// published article is checked
+	const opened = String(formData.get("base_version") ?? "");
+	const stored = postVersion(existingPost.title, existingPost.description, existingPost.content);
+	const sent = postVersion(input.title, input.description, input.content);
+
+	if (existingPost.published && opened && stored !== opened && stored !== sent) {
+		return {
+			error:
+				"Το άρθρο άλλαξε από αλλού όσο το επεξεργαζόσουν. Οι αλλαγές σου κρατήθηκαν: ανανέωσε τη σελίδα, πάτησε «Επαναφορά» και έλεγξέ τις πριν αποθηκεύσεις.",
+		};
 	}
 
 	const { error } = await supabase
@@ -238,26 +252,13 @@ export async function updatePostAction(formData: FormData) {
 		.eq("id", id);
 
 	if (error) {
-		throw new Error(error.message);
+		return { error: saveError(error) };
 	}
 
-	const { error: deleteTagsError } = await supabase.from("post_tags").delete().eq("post_id", id);
+	const tagError = await savePostTags(supabase, id, tagIds);
 
-	if (deleteTagsError) {
-		throw new Error(deleteTagsError.message);
-	}
-
-	if (tagIds.length > 0) {
-		const { error: insertTagsError } = await supabase.from("post_tags").insert(
-			tagIds.map((tagId) => ({
-				post_id: id,
-				tag_id: tagId,
-			})),
-		);
-
-		if (insertTagsError) {
-			throw new Error(insertTagsError.message);
-		}
+	if (tagError) {
+		return { error: saveError(tagError) };
 	}
 
 	// A new slug: the old address redirects to the new one, and the links to it in the banners
@@ -289,7 +290,7 @@ export async function updatePostAction(formData: FormData) {
 		.eq("id", id)
 		.single();
 
-	return { push: describePush(saved) };
+	return { push: describePush(saved), version: sent };
 }
 
 export async function deletePostAction(formData: FormData) {
@@ -451,17 +452,31 @@ async function saveForecastEntries(
 	bannerId: string,
 	entries: ForecastEntry[],
 ): Promise<boolean> {
-	const { error: deleteError } = await supabase
+	// the new rows go in first, so a failure never leaves the banner without its forecasts
+	const { data: old, error: readError } = await supabase
 		.from("banner_forecast_posts")
-		.delete()
+		.select("id")
 		.eq("banner_id", bannerId);
 
-	if (deleteError) return false;
-	if (entries.length === 0) return true;
+	if (readError) return false;
+
+	if (entries.length > 0) {
+		const { error } = await supabase
+			.from("banner_forecast_posts")
+			.insert(entries.map((entry) => ({ ...entry, banner_id: bannerId })));
+
+		if (error) return false;
+	}
+
+	if (!old?.length) return true;
 
 	const { error } = await supabase
 		.from("banner_forecast_posts")
-		.insert(entries.map((entry) => ({ ...entry, banner_id: bannerId })));
+		.delete()
+		.in(
+			"id",
+			old.map((row) => row.id),
+		);
 
 	return !error;
 }

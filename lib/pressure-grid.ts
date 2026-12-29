@@ -21,8 +21,6 @@ export type PressureData = {
 	pm25?: number[][];
 	/** temperature of the chosen level, C * 10 */
 	temp?: number[][];
-	/** precipitation by type (see PTYPES), mm/h * 10: [type][frame][point] */
-	types?: number[][][];
 	/** gusts, m/s * 10 */
 	g?: number[][];
 	/** waves: height (m * 10), direction of travel (unit vector * 10) and land mask (10: land) */
@@ -785,15 +783,3 @@ export function topoRings(topo: {
 				: (shape.arcs as number[][][]).flat().map(ring),
 		);
 }
-
-export const PTYPES: {
-	label: string;
-	light: [number, number, number];
-	heavy: [number, number, number];
-}[] = [
-	{ label: "Βροχή", light: [185, 230, 170], heavy: [15, 110, 55] },
-	{ label: "Χιονόνερο", light: [180, 232, 235], heavy: [0, 120, 135] },
-	{ label: "Χιόνι", light: [190, 205, 250], heavy: [50, 60, 180] },
-	{ label: "Παγωμένη βροχή", light: [250, 195, 230], heavy: [180, 30, 130] },
-	{ label: "Καταιγίδα", light: [255, 215, 120], heavy: [200, 45, 25] },
-];

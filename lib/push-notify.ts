@@ -87,7 +87,12 @@ async function sendToAll(topic: PushTopic, message: PushMessage, urgent: boolean
 				.range(from, from + 999));
 		}
 
-		if (error) log.error("push.broadcast.read_failed", { error: safeError(error) });
+		if (error) {
+			log.error("push.broadcast.read_failed", { error: safeError(error) });
+			// nobody was reached: fail, so the item is released and the next run tries again.
+			// After a partial send it stays claimed, or the first phones would get it twice.
+			if (total === 0) throw new Error("push subscriptions could not be read");
+		}
 		if (error || !data) break;
 
 		for (let i = 0; i < data.length; i += PARALLEL) {
@@ -130,7 +135,7 @@ export const emergencyKey = (url: string) => createHash("md5").update(url).diges
 
 // Looks for things that went live and have not been announced yet, and announces each once:
 //   - a map that is published and whose issue time has come
-//   - an active banner with the emergency bulletin on (a new address counts as new)
+//   - an active banner, once
 // Each item is claimed in the database before sending, so two runs at the same moment (the
 // save in the admin and the scheduled check) can never send it twice.
 export async function sendPendingNotifications(): Promise<Summary | { configured: false }> {

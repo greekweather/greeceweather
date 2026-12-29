@@ -43,12 +43,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 			priority: 0.5,
 		},
 		{
-			url: `${siteUrl}/tools/snow-map`,
-			lastModified: new Date(),
-			changeFrequency: "daily" as const,
-			priority: 0.7,
-		},
-		{
 			url: `${siteUrl}/tools/map`,
 			lastModified: new Date(),
 			changeFrequency: "daily" as const,
@@ -56,6 +50,42 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 		},
 		{
 			url: `${siteUrl}/tools/snow-level`,
+			lastModified: new Date(),
+			changeFrequency: "monthly" as const,
+			priority: 0.5,
+		},
+		{
+			url: `${siteUrl}/tools/precipitation`,
+			lastModified: new Date(),
+			changeFrequency: "daily" as const,
+			priority: 0.5,
+		},
+		{
+			url: `${siteUrl}/tools/freezing-level`,
+			lastModified: new Date(),
+			changeFrequency: "daily" as const,
+			priority: 0.5,
+		},
+		{
+			url: `${siteUrl}/tools/gusts`,
+			lastModified: new Date(),
+			changeFrequency: "daily" as const,
+			priority: 0.5,
+		},
+		{
+			url: `${siteUrl}/tools/waves`,
+			lastModified: new Date(),
+			changeFrequency: "daily" as const,
+			priority: 0.5,
+		},
+		{
+			url: `${siteUrl}/tools/dust`,
+			lastModified: new Date(),
+			changeFrequency: "daily" as const,
+			priority: 0.5,
+		},
+		{
+			url: `${siteUrl}/tools/storm`,
 			lastModified: new Date(),
 			changeFrequency: "monthly" as const,
 			priority: 0.5,

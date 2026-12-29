@@ -22,7 +22,12 @@ export async function buildBackup(
 
 			if (error) {
 				// the safety-copy table only exists after the SQL has been run: skip it rather than fail
-				if ((FULL_EXTRA_TABLES as readonly string[]).includes(table)) break;
+				if (
+					table === "post_slug_redirects" ||
+					(FULL_EXTRA_TABLES as readonly string[]).includes(table)
+				) {
+					break;
+				}
 
 				return { ok: false, error: `${table}: ${error.message}` };
 			}

@@ -4,6 +4,7 @@ import { Pagination } from "@/components/admin/Pagination";
 import { RememberPostsQuery } from "@/components/admin/PostsListLink";
 import { EmptyState } from "@/components/EmptyState";
 import { formatDate } from "@/components/PostCard";
+import { fetchAll } from "@/lib/fetch-all";
 import { pageSizeFor } from "@/lib/page-size";
 import { paginate } from "@/lib/pagination";
 import { createClient } from "@/lib/supabase/server";
@@ -39,10 +40,14 @@ export default async function AdminPostsPage({
 	const supabase = await createClient();
 
 	const [{ data, error }, { data: tagRows }] = await Promise.all([
-		supabase
-			.from("posts")
-			.select("id,title,slug,published,published_at,updated_at,post_tags(tags(id,name))")
-			.order("published_at", { ascending, nullsFirst: false }),
+		fetchAll((from, to) =>
+			supabase
+				.from("posts")
+				.select("id,title,slug,published,published_at,updated_at,post_tags(tags(id,name))")
+				.order("published_at", { ascending, nullsFirst: false })
+				.order("id")
+				.range(from, to),
+		),
 		supabase.from("tags").select("id,name").order("name"),
 	]);
 

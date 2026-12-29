@@ -142,7 +142,7 @@ export function BannerForm({
 	banner?: Banner;
 	children?: React.ReactNode;
 }) {
-	const [state, formAction] = useActionState(action, initialState);
+	const [state, formAction, saving] = useActionState(action, initialState);
 
 	return (
 		<form id="banner-form" action={formAction} className="form-card form-grid">
@@ -266,8 +266,8 @@ export function BannerForm({
 			)}
 
 			<div className="form-actions">
-				<button className="button" type="submit">
-					Αποθήκευση
+				<button className="button" type="submit" disabled={saving}>
+					{saving ? "Αποθήκευση…" : "Αποθήκευση"}
 				</button>
 
 				{children}

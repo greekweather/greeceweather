@@ -44,6 +44,10 @@ const hourly = Array.from({ length: points }, (_, p) => {
 	return point;
 });
 const data = build(hourly, toUnits);
+const missing = data.days.flatMap((d, i) => (d.missing ? [i + 1] : []));
+if (missing.length) console.log("not enough model data for day", missing.join(", "));
+// nothing to show at all: fail, so the previous map stays and GitHub reports the run
+if (missing.length === data.days.length) throw new Error("no day has enough model data");
 
 async function request(path, method, body, prefer) {
 	const response = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
@@ -85,12 +89,15 @@ if (process.env.BACKUP === "true") {
 await request("severe_outlook", "POST", { release_at, data }, "resolution=merge-duplicates");
 // the archive keeps the first map of each day 1, so later runs never rewrite a forecast
 const day = new Date(data.start * 1000).toISOString().slice(0, 10);
-await request(
-	"severe_outlook_archive",
-	"POST",
-	{ day, data, release_at },
-	"resolution=ignore-duplicates",
-);
+// a day 1 without data is never archived, so a later run can still fill the date
+if (!data.days[0].missing) {
+	await request(
+		"severe_outlook_archive",
+		"POST",
+		{ day, data, release_at },
+		"resolution=ignore-duplicates",
+	);
+}
 const old = new Date(now.getTime() - 7 * 86400000).toISOString();
 await request(`severe_outlook?release_at=lt.${old}`, "DELETE");
 console.log("saved, visible from", release_at);

@@ -16,6 +16,7 @@ const LINKED: Record<TrashKind, [table: string, column: string][]> = {
 	posts: [
 		["post_tags", "post_id"],
 		["banner_forecast_posts", "post_id"],
+		["post_slug_redirects", "post_id"],
 	],
 	tags: [["post_tags", "tag_id"]],
 	outlooks: [],

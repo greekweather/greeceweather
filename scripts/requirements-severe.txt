@@ -1,4 +1,4 @@
-numpy
-scipy
-eccodes
-ecmwf-opendata
+numpy==2.6.0
+scipy==1.18.1
+eccodes==2.51.0
+ecmwf-opendata==0.3.35

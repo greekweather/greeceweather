@@ -51,6 +51,8 @@ export function SevereOutlook({
 	const keep = date ? `&date=${date}` : "";
 	const start = outlook.start * 1000 + index * 86400000;
 	const button = (active: boolean) => (active ? "button" : "button secondary");
+	// a new map comes every 12 hours; an archived one is old on purpose
+	const stale = !date && Date.now() - new Date(outlook.issued).getTime() > 18 * 3600000;
 
 	return (
 		<section aria-labelledby="severe-title">
@@ -61,6 +63,12 @@ export function SevereOutlook({
 				Έκδοση: {when.format(new Date(outlook.issued))} · Ισχύει {when.format(start)} –{" "}
 				{when.format(start + 86400000)}
 			</p>
+			{stale && (
+				<p className="outlook-disclaimer" role="alert">
+					<strong>Προσοχή: ο χάρτης δεν έχει ανανεωθεί.</strong> Βγήκε πριν από πάνω από 18 ώρες
+					και μπορεί να μην ισχύει πια.
+				</p>
+			)}
 
 			<nav className="tool-jump" aria-label="Ημέρα">
 				{[0, 1, 2, 3, 4].map((d) => (
@@ -89,13 +97,20 @@ export function SevereOutlook({
 				</nav>
 			)}
 
-			<OutlookViewer fileName={`severe-day${index + 1}-${kind}`}>
-				<SevereMap
-					area={outlook.days[index][kind]}
-					kind={kind}
-					label={`${NAMES[kind]}, ημέρα ${index + 1}`}
-				/>
-			</OutlookViewer>
+			{outlook.days[index].missing ? (
+				<EmptyState>
+					Δεν υπάρχουν αρκετά δεδομένα από τα μοντέλα για αυτή την ημέρα. Αυτό δεν σημαίνει ότι δεν
+					υπάρχει κίνδυνος.
+				</EmptyState>
+			) : (
+				<OutlookViewer fileName={`severe-day${index + 1}-${kind}`}>
+					<SevereMap
+						area={outlook.days[index][kind]}
+						kind={kind}
+						label={`${NAMES[kind]}, ημέρα ${index + 1}`}
+					/>
+				</OutlookViewer>
+			)}
 
 			{rain ? (
 				<p className="outlook-hint">

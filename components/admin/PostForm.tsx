@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { unstable_rethrow } from "next/navigation";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { deletePostAction } from "@/app/actions";
 import { DeleteConfirmButton } from "@/components/admin/DeleteConfirmButton";
 import { ImagePicker } from "@/components/admin/ImagePicker";
@@ -8,6 +9,7 @@ import { PostPreview } from "@/components/admin/PostPreview";
 import { PostsListLink } from "@/components/admin/PostsListLink";
 import { PushNote, PushOption } from "@/components/admin/PushOption";
 import { TagPicker } from "@/components/admin/TagPicker";
+import { postVersion } from "@/lib/post-version";
 import { greeklishSlug, imageNameFromUrl } from "@/lib/slug";
 
 type FormPost = {
@@ -41,6 +43,8 @@ type LocalCopy = {
 function localKey(id: string | undefined) {
 	return `greeceweather:post-draft:${id ?? "new"}`;
 }
+
+type SaveOutcome = undefined | { push?: string; error?: string; version?: string; id?: string };
 
 type DeviceLines = { phone: number; desktop: number };
 
@@ -98,7 +102,7 @@ export function PostForm({
 	availableTags,
 }: {
 	post?: FormPost;
-	action: (formData: FormData) => undefined | Promise<undefined | { push?: string }>;
+	action: (formData: FormData) => Promise<SaveOutcome>;
 	availableTags: {
 		id: string;
 		name: string;
@@ -136,6 +140,12 @@ export function PostForm({
 	useEffect(() => setPushEnabled(post?.push_enabled ?? true), [post?.push_enabled]);
 	const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
 	const [recovered, setRecovered] = useState<LocalCopy | null>(null);
+	const [saveError, setSaveError] = useState("");
+	const [submitting, startSubmit] = useTransition();
+	// the text this editor started from, to notice a change made elsewhere meanwhile
+	const [baseVersion, setBaseVersion] = useState(() =>
+		postVersion(post?.title ?? "", post?.description ?? "", post?.content ?? ""),
+	);
 	const [justSaved, setJustSaved] = useState(false);
 
 	const measureGridRef = useRef<HTMLDivElement>(null);
@@ -404,34 +414,59 @@ export function PostForm({
 			? draftText
 			: "Δημοσιευμένο: οι αλλαγές κρατούνται τοπικά μέχρι να πατήσεις 'Αποθήκευση'.";
 
+	// called from onSubmit, not as the form's action: after an action React puts the fields
+	// back to their old values, also when the save failed
+	const save = (formData: FormData) => {
+		const sentSnapshot = JSON.stringify(snapshotRef.current());
+
+		setSaveError("");
+
+		startSubmit(async () => {
+			let outcome: SaveOutcome;
+
+			try {
+				outcome = await action(formData);
+			} catch (error) {
+				// a redirect after the first save of a new article is not a failure
+				unstable_rethrow(error);
+				outcome = {
+					error: "Η αποθήκευση απέτυχε. Έλεγξε τη σύνδεσή σου και δοκίμασε ξανά.",
+				};
+			}
+
+			submittingRef.current = false;
+
+			if (outcome?.error) {
+				if (outcome.id) {
+					setDraftId(outcome.id);
+					draftIdRef.current = outcome.id;
+				}
+
+				setSaveError(outcome.error);
+				return;
+			}
+
+			setPushNote(outcome?.push ?? "");
+			if (outcome?.version) setBaseVersion(outcome.version);
+
+			// Saving keeps the editor open, so what was sent is now the saved version.
+			initialRef.current = sentSnapshot;
+			lastSavedRef.current = sentSnapshot;
+
+			try {
+				localStorage.removeItem(localKey(post?.id));
+				if (draftIdRef.current) localStorage.removeItem(localKey(draftIdRef.current));
+			} catch {}
+
+			setRecovered(null);
+			setJustSaved(true);
+			window.setTimeout(() => setJustSaved(false), 4000);
+		});
+	};
+
 	return (
 		<form
 			id="post-form"
-			action={async (formData) => {
-				const outcome = await action(formData);
-
-				setPushNote(
-					outcome && typeof outcome === "object" && "push" in outcome
-						? String(outcome.push ?? "")
-						: "",
-				);
-
-				// Saving keeps the editor open, so what is on screen is now the saved version.
-				const current = JSON.stringify(snapshotRef.current());
-
-				initialRef.current = current;
-				lastSavedRef.current = current;
-				submittingRef.current = false;
-
-				try {
-					localStorage.removeItem(localKey(post?.id));
-					if (draftIdRef.current) localStorage.removeItem(localKey(draftIdRef.current));
-				} catch {}
-
-				setRecovered(null);
-				setJustSaved(true);
-				window.setTimeout(() => setJustSaved(false), 4000);
-			}}
 			className="form-card form-grid"
 			onSubmit={(event) => {
 				const form = event.currentTarget;
@@ -442,9 +477,12 @@ export function PostForm({
 					return;
 				}
 
+				event.preventDefault();
+
+				if (submitting) return;
+
 				// a background save still running could create a second copy of a new post
 				if (savingRef.current) {
-					event.preventDefault();
 					window.setTimeout(() => form.requestSubmit(submitter as HTMLElement | null), 300);
 
 					return;
@@ -458,20 +496,19 @@ export function PostForm({
 					setPublishAttempted(true);
 
 					if (!hasTitle || !hasDescription || !hasContent || !hasSlug || !hasTags || !hasImage) {
-						event.preventDefault();
-
 						return;
 					}
 				}
 
-				submittingRef.current = true;
+				// kept in this browser until the server says the save worked
+				if (!canAutosaveToServer) saveLocal();
 
-				try {
-					localStorage.removeItem(localKey(post?.id));
-				} catch {}
+				submittingRef.current = true;
+				save(new FormData(form));
 			}}
 		>
 			{draftId && <input type="hidden" name="id" value={draftId} />}
+			{post?.published && <input type="hidden" name="base_version" value={baseVersion} />}
 
 			{recovered && (
 				<div className="draft-recovery" role="status">
@@ -763,14 +800,20 @@ export function PostForm({
 			</div>
 
 			<div className="form-actions">
-				<button className="button" type="submit">
-					Αποθήκευση
+				<button className="button" type="submit" disabled={submitting}>
+					{submitting ? "Αποθήκευση…" : "Αποθήκευση"}
 				</button>
 
 				<span className={`autosave-status ${justSaved ? "saved" : saveState}`} aria-live="polite">
 					{statusText}
 					{justSaved && pushNote ? ` ${pushNote}` : ""}
 				</span>
+
+				{saveError && (
+					<span className="autosave-status error" role="alert">
+						{saveError}
+					</span>
+				)}
 
 				{draftId && (
 					<DeleteConfirmButton

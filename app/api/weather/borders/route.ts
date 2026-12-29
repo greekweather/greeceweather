@@ -13,7 +13,10 @@ export async function GET(request: Request) {
 	const detail = new URL(request.url).searchParams.get("detail") === "50" ? "50" : "110";
 
 	try {
-		const response = await fetch(SOURCES[detail], { next: { revalidate: 60 * 60 * 24 * 30 } });
+		const response = await fetch(SOURCES[detail], {
+			next: { revalidate: 60 * 60 * 24 * 30 },
+			signal: AbortSignal.timeout(20_000),
+		});
 
 		if (!response.ok) throw new Error(`The map answered ${response.status}`);
 

@@ -12,7 +12,6 @@ import {
 	type Particles,
 	type Polyline,
 	type PressureData,
-	PTYPES,
 	pressureColor,
 	project,
 	rainColor,
@@ -99,7 +98,6 @@ export class PressureScene {
 		| "gust"
 		| "jet"
 		| "waves"
-		| "ptype"
 		| "sfc"
 		| "l850"
 		| "l500"
@@ -113,8 +111,6 @@ export class PressureScene {
 	private air: Field | null = null;
 	private airFrames: Record<Particles, Field[]> | null = null;
 	show = { temp: true, wind: true, pressure: true };
-	private typeFrames?: Field[][];
-	private typeFields: Field[] = [];
 	private warmth: Field | null = null;
 	private extra: Field | null = null;
 	private waveU: Field | null = null;
@@ -124,22 +120,6 @@ export class PressureScene {
 	private rain: Field | null = null;
 	private snow: Field | null = null;
 	private rainFrames: Record<"r3" | "s3" | "r6" | "s6", Field[]> | null = null;
-
-	// the strongest type of precipitation in the cell, deeper the heavier it falls
-	private typeAt(i: number): [number, number, number] {
-		let best = 0;
-		let amount = 0;
-		this.typeFields.forEach((field, type) => {
-			if (field.data[i] > amount) {
-				amount = field.data[i];
-				best = type;
-			}
-		});
-		if (amount < 0.1) return DRY_COLOR;
-		const t = Math.min(1, Math.sqrt(amount / 10));
-		const { light, heavy } = PTYPES[best];
-		return [0, 1, 2].map((c) => light[c] + (heavy[c] - light[c]) * t) as [number, number, number];
-	}
 
 	private windAt(i: number, upper: boolean) {
 		if (!this.u || !this.v || !this.fine) return DRY_COLOR;
@@ -174,7 +154,6 @@ export class PressureScene {
 
 	// gusts and waves colour the surface by their own quantity
 	private painted(i: number): [number, number, number] | null {
-		if (this.variable === "ptype") return this.typeAt(i);
 		if (this.variable === "gust" && this.extra)
 			return scaleColor(this.extra.data[i] * 3.6, SCALES.gust);
 		if (this.variable === "waves" && this.extra)
@@ -272,9 +251,6 @@ export class PressureScene {
 				: null;
 		const fields = (list?: number[][]) => list?.map((values: number[]) => toField(data, values));
 		this.temps = fields(data.temp);
-		this.typeFrames = data.types?.map((list: number[][]) =>
-			list.map((values) => toField(data, values)),
-		);
 		this.sea = {
 			g: fields(data.g),
 			wave: fields(data.wave),
@@ -356,7 +332,6 @@ export class PressureScene {
 		this.rain = this.rainFrames ? at(this.rainFrames[`r${this.hours}`]) : null;
 		this.air = this.airFrames ? at(this.airFrames[this.pollutant]) : null;
 		this.warmth = this.temps ? at(this.temps) : null;
-		this.typeFields = this.typeFrames?.map((list) => at(list)) ?? [];
 		const main = this.sea.g ?? this.sea.wave;
 		this.extra = main ? at(main) : null;
 		this.waveU = this.sea.waveU ? at(this.sea.waveU) : null;
@@ -371,7 +346,6 @@ export class PressureScene {
 			this.variable === "msl" ||
 			this.variable === "sfc" ||
 			this.variable === "rain" ||
-			this.variable === "ptype" ||
 			this.variable === "dust" ||
 			this.variable === "gust"
 				? this.fine
@@ -682,7 +656,6 @@ export class PressureScene {
 			this.layers.wind &&
 			this.variable !== "dust" &&
 			this.variable !== "rain" &&
-			this.variable !== "ptype" &&
 			(!levelOf(this.variable) || this.show.wind) &&
 			this.variable !== "zero"
 		)

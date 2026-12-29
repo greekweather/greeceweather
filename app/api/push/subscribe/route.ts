@@ -26,6 +26,8 @@ const schema = z.object({
 	// what the phone wants to hear about; left out, a new phone gets everything and an
 	// existing one keeps its choice
 	topics: z.array(z.enum(PUSH_TOPICS)).max(PUSH_TOPICS.length).optional(),
+	// the address the browser just replaced: its choice of topics moves to the new one
+	replaces: z.string().max(MAX_ENDPOINT_LENGTH).refine(isPushEndpoint).optional(),
 });
 
 // 120 a minute per address: every open page checks in now and then, and many phones share one
@@ -86,7 +88,20 @@ export async function POST(request: Request) {
 		auth: parsed.data.keys.auth,
 		user_agent: (request.headers.get("user-agent") ?? "").slice(0, 200),
 	};
-	const topics = parsed.data.topics ? parseTopics(parsed.data.topics) : null;
+	let topics = parsed.data.topics ? parseTopics(parsed.data.topics) : null;
+	const replaces =
+		parsed.data.replaces !== parsed.data.endpoint ? parsed.data.replaces : undefined;
+
+	if (replaces && !topics) {
+		const { data: old } = await supabase
+			.from("push_subscriptions")
+			.select("topics")
+			.eq("endpoint", replaces)
+			.maybeSingle();
+		const kept = (old as { topics?: unknown } | null)?.topics;
+
+		if (kept) topics = parseTopics(kept);
+	}
 	// the table type does not know the new column yet, so the row is typed as the old shape
 	const withTopics = (topics ? { ...row, topics } : row) as typeof row;
 
@@ -119,6 +134,8 @@ export async function POST(request: Request) {
 			{ status: 500 },
 		);
 	}
+
+	if (replaces) await supabase.from("push_subscriptions").delete().eq("endpoint", replaces);
 
 	// "saved" is a NEW subscription; a phone checking in again is only a debug line
 	log[existing ? "debug" : "info"](

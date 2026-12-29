@@ -30,6 +30,14 @@ const nextConfig: NextConfig = {
 	poweredByHeader: false,
 	reactStrictMode: true,
 	images: { unoptimized: true },
+	// removed tools: old links and installed shortcuts land on the list
+	async redirects() {
+		return ["precip-type", "snow-map"].map((name) => ({
+			source: `/tools/${name}`,
+			destination: "/tools",
+			permanent: true,
+		}));
+	},
 	async headers() {
 		return [
 			{

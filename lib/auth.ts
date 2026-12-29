@@ -25,6 +25,14 @@ export async function getUser() {
 	return data.user;
 }
 
+// In admin_users, whatever the second factor. Falls back to is_admin() until
+// changes-2026-12-29-hardening.sql has been run.
+async function isMemberOfAdmins(supabase: SupabaseClient) {
+	const result = await supabase.rpc("is_admin_member");
+
+	return result.error?.code === "PGRST202" ? supabase.rpc("is_admin") : result;
+}
+
 // Signed in and listed in admin_users. Does NOT demand the second factor:
 // used only by the 2FA setup page.
 export async function requireAdminMember() {
@@ -32,7 +40,7 @@ export async function requireAdminMember() {
 	const { data: userData, error: userError } = await supabase.auth.getUser();
 	if (userError || !userData.user) redirect("/admin/login");
 
-	const { data: isMember, error } = await supabase.rpc("is_admin");
+	const { data: isMember, error } = await isMemberOfAdmins(supabase);
 	if (error || !isMember) {
 		// a signed-in account that is not an admin tried the admin area
 		log.warn("admin.denied", {

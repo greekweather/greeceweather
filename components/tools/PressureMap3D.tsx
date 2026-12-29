@@ -11,7 +11,6 @@ import {
 	levelOf,
 	type Particles,
 	type PressureData,
-	PTYPES,
 	RAIN_COLORS,
 	RAIN_LEVELS,
 	SCALES,
@@ -123,7 +122,6 @@ export function PressureMap3D({
 		| "gust"
 		| "jet"
 		| "waves"
-		| "ptype"
 		| "sfc"
 		| "l850"
 		| "l500"
@@ -600,7 +598,7 @@ export function PressureMap3D({
 							)
 								.filter(([key]) => !zero || (key !== "wind" && key !== "centers"))
 								.filter(([key]) => !chosen || key === "borders")
-								.filter(([key]) => !(dust || rain || variable === "ptype") || key !== "wind")
+								.filter(([key]) => !(dust || rain) || key !== "wind")
 								.filter(
 									([key]) => variable !== "waves" || (key !== "isobars" && key !== "centers"),
 								)
@@ -664,27 +662,6 @@ export function PressureMap3D({
 					)}
 
 					<div className="pmap-legends">
-						{variable === "ptype" && (
-							<div className="pmap-legend">
-								<h3>Είδος και ένταση (mm/h)</h3>
-								{PTYPES.map((type) => (
-									<div key={type.label}>
-										<span>{type.label}</span>
-										<div
-											className="pmap-bar-colors"
-											style={{
-												background: `linear-gradient(90deg, rgb(${type.light.join(",")}), rgb(${type.heavy.join(",")}))`,
-											}}
-										/>
-									</div>
-								))}
-								<div className="pmap-bar-scale">
-									<span>0.1</span>
-									<span>2.5</span>
-									<span>10+</span>
-								</div>
-							</div>
-						)}
 						{own && (
 							<Legend
 								title={`${own.title} (${own.unit})`}
@@ -778,6 +755,13 @@ export function PressureMap3D({
 						Natural Earth. Τελευταία φόρτωση δεδομένων:{" "}
 						{formatFrame(new Date(data.updated).getTime() / 1000)}.
 					</p>
+					{/* refreshed every 3 hours, so this old means the source has been failing */}
+					{Date.now() - new Date(data.updated).getTime() > 12 * 3600000 && (
+						<p className="outlook-disclaimer" role="alert">
+							<strong>Προσοχή: τα δεδομένα είναι παλιά.</strong> Δεν ήταν δυνατή η ανανέωσή τους
+							για πάνω από 12 ώρες.
+						</p>
+					)}
 				</>
 			)}
 		</div>

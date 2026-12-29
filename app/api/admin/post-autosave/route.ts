@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { isAdminSession } from "@/lib/auth";
 import { athensLocalToUTC } from "@/lib/date";
+import { savePostTags } from "@/lib/post-tags";
 import { isSameOrigin } from "@/lib/request-guard";
 import { createClient } from "@/lib/supabase/server";
 
@@ -126,12 +127,8 @@ export async function POST(request: Request) {
 		id = result.data.id as string;
 	}
 
-	await supabase.from("post_tags").delete().eq("post_id", id);
-
-	if (parsed.tag_ids.length > 0) {
-		await supabase
-			.from("post_tags")
-			.insert(parsed.tag_ids.map((tagId) => ({ post_id: id, tag_id: tagId })));
+	if (await savePostTags(supabase, id, parsed.tag_ids)) {
+		return NextResponse.json({ error: "db" }, { status: 500, headers });
 	}
 
 	return NextResponse.json({ id, savedAt: new Date().toISOString() }, { headers });

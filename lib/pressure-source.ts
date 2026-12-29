@@ -45,7 +45,6 @@ async function fetchBatch(
 		| "gust"
 		| "jet"
 		| "waves"
-		| "ptype"
 		| "sfc"
 		| "l850"
 		| "l500"
@@ -98,14 +97,9 @@ async function fetchBatch(
 		params.set("hourly", [...new Set([...names, "pressure_msl"])].join(","));
 	}
 
-	if (kind === "ptype")
-		params.set(
-			"hourly",
-			"pressure_msl,wind_speed_10m,wind_direction_10m,rain,showers,snowfall,weather_code",
-		);
-
 	const response = await fetcher(`https://api.open-meteo.com/v1/forecast?${params}`, {
 		next: { revalidate: 10_800 },
+		signal: AbortSignal.timeout(20_000),
 	} as RequestInit);
 
 	if (!response.ok) throw new Error(`Open-Meteo answered ${response.status}`);
@@ -130,7 +124,6 @@ export async function buildPressureData(
 		| "gust"
 		| "jet"
 		| "waves"
-		| "ptype"
 		| "sfc"
 		| "l850"
 		| "l500"
@@ -197,8 +190,6 @@ export async function buildPressureData(
 			: undefined;
 	const v = frame();
 	const warmth = levelOf(kind) ? frame() : undefined;
-	const types =
-		kind === "ptype" ? Array.from({ length: 5 }, () => frame().map((f) => f.fill(0))) : undefined;
 	const gust = kind === "gust" ? frame() : undefined;
 	const sums =
 		kind === "rain" ? { r3: frame(), s3: frame(), r6: frame(), s6: frame() } : undefined;
@@ -260,27 +251,7 @@ export async function buildPressureData(
 
 		const degrees = pick(hourly, levelOf(kind)?.temp ?? "none");
 
-		const [liquid, shower, flakes, code] = ["rain", "showers", "snowfall", "weather_code"].map(
-			(name) => pick(hourly, name),
-		);
-
 		indexes.forEach((hour, f) => {
-			if (types) {
-				const water = Number(liquid?.[hour] ?? 0) + Number(shower?.[hour] ?? 0);
-				const snow = Number(flakes?.[hour] ?? 0) / 0.7;
-				const sky = Number(code?.[hour] ?? 0);
-				const type = [95, 96, 99].includes(sky)
-					? 4
-					: [56, 57, 66, 67].includes(sky)
-						? 3
-						: snow > 0
-							? water > 0
-								? 1
-								: 2
-							: 0;
-				types[type][f][pointIndex] = Math.round((water + snow) * 10);
-			}
-
 			if (warmth && typeof degrees?.[hour] === "number")
 				warmth[f][pointIndex] = Math.round(degrees[hour] * 10);
 			if (gust && typeof gusts?.[hour] === "number")
@@ -357,7 +328,6 @@ export async function buildPressureData(
 		p: p850,
 		...sums,
 		g: gust,
-		types,
 		temp: warmth,
 		...sea,
 		...air,
@@ -391,6 +361,7 @@ async function fetchAir(
 			`https://air-quality-api.open-meteo.com/v1/air-quality?${params}`,
 			{
 				next: { revalidate: 10_800 },
+				signal: AbortSignal.timeout(20_000),
 			} as RequestInit,
 		);
 
@@ -440,7 +411,9 @@ async function fetchSea(
 			forecast_days: "5",
 			cell_selection: "nearest",
 		});
-		const response = await fetcher(`https://marine-api.open-meteo.com/v1/marine?${params}`);
+		const response = await fetcher(`https://marine-api.open-meteo.com/v1/marine?${params}`, {
+			signal: AbortSignal.timeout(20_000),
+		});
 
 		if (!response.ok) throw new Error(`Open-Meteo marine answered ${response.status}`);
 

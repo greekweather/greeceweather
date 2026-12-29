@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
 import { BACKUP_TABLES } from "@/lib/backup";
+import { restoreRows } from "@/lib/restore-rows";
 import { createClient } from "@/lib/supabase/server";
 
 function refreshEverything() {
@@ -31,9 +32,7 @@ async function restoreOne(
 
 		if (!Array.isArray(rows) || rows.length === 0) continue;
 
-		const { error: restoreError } = await supabase
-			.from(table)
-			.upsert(rows, { ignoreDuplicates: true });
+		const restoreError = await restoreRows(supabase, table, rows, true);
 
 		if (restoreError) {
 			return {

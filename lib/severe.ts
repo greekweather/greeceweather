@@ -85,7 +85,9 @@ const LEAD = [1, 0.85, 0.7, 0.5, 0.35];
 export type Hourly = Record<string, ArrayLike<number>> & { time: number[] };
 /** hatch: the areas of CIG 1 and above, 2 and above, and 3 */
 export type Area = { paths: string[]; hatch: string[] };
-export type Outlook = { issued: string; start: number; days: Partial<Record<Kind, Area>>[] };
+/** missing: the models did not give enough data, so the empty map of that day means nothing */
+export type OutlookDay = Partial<Record<Kind, Area>> & { missing?: boolean };
+export type Outlook = { issued: string; start: number; days: OutlookDay[] };
 
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
 
@@ -474,6 +476,37 @@ export function spread(values: number[], reach: number, fade = true): number[] {
 	return out;
 }
 
+// what a day cannot be drawn without
+const NEEDED = [
+	"cape",
+	"temperature_2m",
+	"dew_point_2m",
+	"precipitation",
+	"wind_speed_850hPa",
+	"wind_speed_500hPa",
+	"temperature_500hPa",
+];
+
+// every needed field must come from at least two models, at 90 % of the points and hours
+function hasData(hourly: Hourly[], from: number): boolean {
+	return NEEDED.every(
+		(name) =>
+			MODELS.filter((model) => {
+				let seen = 0;
+				let total = 0;
+				for (const h of hourly) {
+					const values = h[`${name}_${model}`];
+					h.time.forEach((time, i) => {
+						if (time < from || time >= from + 86400) return;
+						total++;
+						if (Number.isFinite(values?.[i])) seen++;
+					});
+				}
+				return total > 0 && seen >= total * 0.9;
+			}).length >= 2,
+	);
+}
+
 export function build(hourly: Hourly[], toUnits: ToUnits): Outlook {
 	// days run from 09Z to 09Z; day 1 is today's from the 08:17 run onwards
 	const start = Math.floor((Date.now() / 1000 - 8 * 3600) / 86400) * 86400 + 9 * 3600;
@@ -588,7 +621,13 @@ export function build(hourly: Hourly[], toUnits: ToUnits): Outlook {
 	});
 
 	const drawn = days.map((day, d) => {
-		const out: Partial<Record<Kind, Area>> = {};
+		const out: OutlookDay = {};
+		if (!hasData(hourly, start + d * 86400)) {
+			for (const kind of [...kindsFor(d), "rain" as const]) {
+				out[kind] = { paths: [], hatch: [] };
+			}
+			return { ...out, missing: true };
+		}
 		for (const kind of [...kindsFor(d), "rain" as const]) {
 			const hatched = sig[d][kind];
 			out[kind] = {

@@ -11,13 +11,6 @@ export const metadata: Metadata = {
 
 const TOOLS = [
 	{
-		href: "/tools/precip-type",
-		title: "Είδος και ένταση υετού στην Ευρώπη (3D)",
-		text: "Βροχή, χιονόνερο, χιόνι, παγωμένη βροχή ή καταιγίδα, και πόσο δυνατά, ώρα με την ώρα.",
-		uses: ["Είδος υετού", "Ένταση", "Πρόγνωση 48 ωρών"],
-		icon: <MapIcon size={34} />,
-	},
-	{
 		href: "/tools/map",
 		title: "Ευρώπη: Χάρτης καιρού (3D)",
 		text: "Σύνθετος χάρτης, όπου φαίνεται σε τρισδιάστατη μορφή η θερμοκρασία, ο άνεμος και η ατμοσφαιρική πίεση σε διάφορα στρώματα της ατμόσφαιρας για τις επόμενες 48 ώρες.",
@@ -73,26 +66,13 @@ const TOOLS = [
 		uses: ["Χιονόπτωση", "Μετατροπή βροχής σε χιόνι"],
 		icon: <SnowIcon size={34} />,
 	},
-	{
-		href: "/tools/snow-map",
-		title: "Ελλάδα: Είδος υετού",
-		text: "Πού θα πέφτει χιόνι, χιονόνερο ή βροχή τις επόμενες 48 ώρες, με πιθανότητες, χιονοστρώση και το όριο του χιονιού πάνω στα βουνά σε 3D.",
-		uses: [
-			"Πιθανότητες ανά είδος",
-			"Χιονοστρώση",
-			"Ανάγλυφο 3D",
-			"Πάτα για το σημείο",
-			"Πρόγνωση 48 ωρών",
-		],
-		icon: <SnowIcon size={34} />,
-	},
 ];
 
 const GROUPS = [
 	{ id: "maps", title: "Καιρός", tools: ["map"] },
 	{ id: "wind", title: "Άνεμος και θάλασσα", tools: ["gusts", "waves"] },
-	{ id: "snow", title: "Χιόνι και ψύχος", tools: ["snow-level", "snow-map", "freezing-level"] },
-	{ id: "precip", title: "Υετός", tools: ["precip-type", "precipitation"] },
+	{ id: "snow", title: "Χιόνι και ψύχος", tools: ["snow-level", "freezing-level"] },
+	{ id: "precip", title: "Υετός", tools: ["precipitation"] },
 	{ id: "storm", title: "Καταιγίδες", tools: ["storm"] },
 	{ id: "air", title: "Ποιότητα αέρα", tools: ["dust"] },
 ];

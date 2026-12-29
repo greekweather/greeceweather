@@ -42,3 +42,21 @@ jobs:
           name: greeceweather-backup
           path: greeceweather-backup-*.json
           retention-days: 90
+
+      # the files themselves: a deleted image cannot be recovered from the JSON alone
+      - name: Download the images
+        run: |
+          mkdir images
+          jq -r '.storage[]? | [.name, .url] | @tsv' greeceweather-backup-*.json |
+          while IFS=$'\t' read -r name url; do
+            curl --fail --silent --show-error --retry 3 --create-dirs -o "images/$name" "$url" ||
+              echo "::warning::could not download $name"
+          done
+
+      - name: Keep the images
+        uses: actions/upload-artifact@v4
+        with:
+          name: greeceweather-images
+          path: images
+          retention-days: 7
+          if-no-files-found: ignore

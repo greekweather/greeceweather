@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { fetchAll } from "@/lib/fetch-all";
 
 export type StorageFile = {
 	name: string;
@@ -19,13 +20,13 @@ export function compareImageNames(a: string, b: string): number {
 
 // Every file of the image bucket, folders included, newest first.
 export async function listAllFiles(supabase: SupabaseClient, path = ""): Promise<StorageFile[]> {
-	const { data, error } = await supabase.storage.from("post-images").list(path, {
-		limit: 1000,
-		sortBy: {
-			column: "created_at",
-			order: "desc",
-		},
-	});
+	const { data, error } = await fetchAll((from, to) =>
+		supabase.storage.from("post-images").list(path, {
+			limit: to - from + 1,
+			offset: from,
+			sortBy: { column: "created_at", order: "desc" },
+		}),
+	);
 
 	if (error) {
 		throw new Error(error.message);

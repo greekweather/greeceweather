@@ -190,6 +190,31 @@ export function MediaLibrary({
 	async function deleteFile(name: string) {
 		setMessage("");
 
+		// a deleted image cannot be brought back, so one that an article shows is kept
+		const url = supabase.storage.from("post-images").getPublicUrl(name).data.publicUrl;
+		const pattern = `%${url.replace(/[\\%_]/g, "\\$&")}%`;
+		const uses = await Promise.all(
+			["image_url", "content"].map((column) =>
+				supabase.from("posts").select("title").ilike(column, pattern).limit(3),
+			),
+		);
+
+		if (uses.some((use) => use.error)) {
+			setMessage("Δεν ήταν δυνατός ο έλεγχος αν η εικόνα χρησιμοποιείται. Δοκίμασε ξανά.");
+			setFileToDelete(null);
+			return;
+		}
+
+		const titles = [...new Set(uses.flatMap((use) => use.data ?? []).map((post) => post.title))];
+
+		if (titles.length > 0) {
+			setMessage(
+				`Η εικόνα δεν διαγράφηκε: χρησιμοποιείται σε άρθρο (${titles.join(" · ")}). Άλλαξε πρώτα την εικόνα εκεί.`,
+			);
+			setFileToDelete(null);
+			return;
+		}
+
 		const { error } = await supabase.storage.from("post-images").remove([name]);
 
 		if (error) {

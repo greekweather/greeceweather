@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { fetchAll } from "@/lib/fetch-all";
 import { log, safeError } from "@/lib/log";
 import { createPublicClient } from "@/lib/supabase/public";
 
@@ -63,22 +64,26 @@ type PostRow = SummaryRow & { content: string; image_caption: string };
 export async function getPublishedPosts(limit?: number): Promise<PostSummary[]> {
 	const supabase = createPublicClient();
 
-	let query = supabase
-		.from("posts")
-		.select(SUMMARY_COLUMNS)
-		.eq("published", true)
-		.not("published_at", "is", null)
-		.lte("published_at", new Date().toISOString())
-		.order("published_at", { ascending: false });
+	const now = new Date().toISOString();
+	const query = () =>
+		supabase
+			.from("posts")
+			.select(SUMMARY_COLUMNS)
+			.eq("published", true)
+			.not("published_at", "is", null)
+			.lte("published_at", now)
+			.order("published_at", { ascending: false })
+			.order("id");
 
-	if (limit) {
-		query = query.limit(limit);
-	}
-
-	const { data, error } = await query;
+	const { data, error } = limit
+		? await query().limit(limit)
+		: await fetchAll((from, to) => query().range(from, to));
 
 	if (error) {
 		log.error("posts.load_failed", { error: safeError(error) });
+
+		// a build must not depend on the database: the page fills in when it is next refreshed
+		if (process.env.NEXT_PHASE === "phase-production-build") return [];
 
 		throw new Error("Δεν ήταν δυνατή η φόρτωση των άρθρων.");
 	}

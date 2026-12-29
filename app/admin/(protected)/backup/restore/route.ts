@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { isAdminSession } from "@/lib/auth";
 import { isBackupTable } from "@/lib/backup";
 import { isSameOrigin } from "@/lib/request-guard";
+import { restoreRows } from "@/lib/restore-rows";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -39,9 +40,12 @@ export async function POST(request: Request) {
 
 	const supabase = await createClient();
 
-	const { error } = await supabase
-		.from(table)
-		.upsert(rows as Record<string, unknown>[], { ignoreDuplicates: mode === "missing" });
+	const error = await restoreRows(
+		supabase,
+		table,
+		rows as Record<string, unknown>[],
+		mode === "missing",
+	);
 
 	if (error) {
 		return NextResponse.json({ error: error.message }, { status: 400 });

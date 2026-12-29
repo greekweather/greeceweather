@@ -2,6 +2,7 @@
 export const BACKUP_TABLES = [
 	"tags",
 	"posts",
+	"post_slug_redirects",
 	"post_tags",
 	"outlooks",
 	"weather_banner",
@@ -18,6 +19,7 @@ export type BackupTable = (typeof ALL_BACKUP_TABLES)[number];
 export const BACKUP_LABELS: Record<BackupTable, string> = {
 	tags: "Ετικέτες",
 	posts: "Άρθρα",
+	post_slug_redirects: "Παλιές διευθύνσεις άρθρων",
 	post_tags: "Ετικέτες άρθρων",
 	outlooks: "Χάρτες",
 	weather_banner: "Μπάνερ",

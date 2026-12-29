@@ -49,10 +49,25 @@ stable
 security definer
 set search_path = public
 as $$
-  select exists (select 1 from public.admin_users where user_id = auth.uid());
+  select exists (select 1 from public.admin_users where user_id = auth.uid())
+    and coalesce(auth.jwt() ->> 'aal', '') = 'aal2';
 $$;
 
 grant execute on function public.is_admin() to anon, authenticated;
+
+-- Listed in admin_users, with or without the second factor. Only for the 2FA setup and
+-- sign-in pages: no policy may use it.
+create or replace function public.is_admin_member()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (select 1 from public.admin_users where user_id = auth.uid());
+$$;
+
+grant execute on function public.is_admin_member() to anon, authenticated;
 
 alter table public.posts enable row level security;
 alter table public.admin_users enable row level security;
@@ -184,6 +199,7 @@ for delete to authenticated
 using (public.is_admin());
 
 -- Old addresses of articles whose slug changed (see changes-2026-11-25-slug-redirects.sql).
+create table if not exists public.post_slug_redirects (
   old_slug text primary key check (old_slug ~ '^[a-z0-9]+(?:-[a-z0-9]+)*$'),
   post_id uuid not null references public.posts(id) on delete cascade,
   created_at timestamptz not null default now()
@@ -196,7 +212,13 @@ alter table public.post_slug_redirects enable row level security;
 drop policy if exists "slug_redirects_are_public" on public.post_slug_redirects;
 create policy "slug_redirects_are_public" on public.post_slug_redirects
 for select to anon, authenticated
-using (true);
+using (
+  public.is_admin()
+  or exists (
+    select 1 from public.posts p
+    where p.id = post_id and p.published and p.published_at <= now()
+  )
+);
 
 drop policy if exists "admins_can_insert_slug_redirects" on public.post_slug_redirects;
 create policy "admins_can_insert_slug_redirects" on public.post_slug_redirects
@@ -213,3 +235,74 @@ drop policy if exists "admins_can_delete_slug_redirects" on public.post_slug_red
 create policy "admins_can_delete_slug_redirects" on public.post_slug_redirects
 for delete to authenticated
 using (public.is_admin());
+
+-- Tags and the weather banner. Reconstructed from the columns the code uses: on a database
+-- that already has these tables the "create" lines do nothing.
+create table if not exists public.tags (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  slug text not null unique,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.post_tags (
+  post_id uuid not null references public.posts(id) on delete cascade,
+  tag_id uuid not null references public.tags(id) on delete cascade,
+  primary key (post_id, tag_id)
+);
+
+create table if not exists public.weather_banner (
+  id uuid primary key default gen_random_uuid(),
+  title text check (title is null or char_length(title) <= 80),
+  forecast_enabled boolean not null default false,
+  forecast_url text,
+  emergency_enabled boolean not null default false,
+  emergency_url text,
+  update_enabled boolean not null default false,
+  update_url text,
+  starts_at timestamptz,
+  ends_at timestamptz,
+  push_enabled boolean not null default true,
+  push_emergency_key text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+alter table public.tags enable row level security;
+
+drop policy if exists "tags_are_public" on public.tags;
+create policy "tags_are_public" on public.tags
+for select to anon, authenticated
+using (true);
+
+drop policy if exists "admins_manage_tags" on public.tags;
+create policy "admins_manage_tags" on public.tags
+for all to authenticated
+using (public.is_admin())
+with check (public.is_admin());
+
+alter table public.post_tags enable row level security;
+
+drop policy if exists "post_tags_are_public" on public.post_tags;
+create policy "post_tags_are_public" on public.post_tags
+for select to anon, authenticated
+using (true);
+
+drop policy if exists "admins_manage_post_tags" on public.post_tags;
+create policy "admins_manage_post_tags" on public.post_tags
+for all to authenticated
+using (public.is_admin())
+with check (public.is_admin());
+
+alter table public.weather_banner enable row level security;
+
+drop policy if exists "weather_banner_are_public" on public.weather_banner;
+create policy "weather_banner_are_public" on public.weather_banner
+for select to anon, authenticated
+using (true);
+
+drop policy if exists "admins_manage_weather_banner" on public.weather_banner;
+create policy "admins_manage_weather_banner" on public.weather_banner
+for all to authenticated
+using (public.is_admin())
+with check (public.is_admin());

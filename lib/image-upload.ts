@@ -1,3 +1,4 @@
+import { fetchAll } from "@/lib/fetch-all";
 import { withVersion } from "@/lib/image-url";
 import { storageFileBase } from "@/lib/slug";
 import { createClient } from "@/lib/supabase/client";
@@ -25,8 +26,11 @@ async function compressImage(file: File): Promise<File> {
 			const url = URL.createObjectURL(file);
 			const img = new Image();
 			img.src = url;
-			await img.decode();
-			URL.revokeObjectURL(url);
+			try {
+				await img.decode();
+			} finally {
+				URL.revokeObjectURL(url);
+			}
 			return img as unknown as ImageBitmap;
 		},
 	);
@@ -40,6 +44,8 @@ async function compressImage(file: File): Promise<File> {
 	const ctx = canvas.getContext("2d");
 	if (!ctx) throw new Error("Ο browser δεν υποστηρίζει canvas.");
 	ctx.drawImage(bitmap as CanvasImageSource, 0, 0, canvas.width, canvas.height);
+	// the decoded picture is large: free it now rather than whenever the browser gets to it
+	if ("close" in bitmap) bitmap.close();
 
 	let quality = 0.84;
 	let blob: Blob | null = null;
@@ -139,10 +145,13 @@ export async function uploadImage(file: File): Promise<StoredImage> {
 
 async function walk(prefix: string, depth: number): Promise<StoredImage[]> {
 	const supabase = createClient();
-	const { data, error } = await supabase.storage.from(IMAGE_BUCKET).list(prefix, {
-		limit: 1000,
-		sortBy: { column: "created_at", order: "desc" },
-	});
+	const { data, error } = await fetchAll((from, to) =>
+		supabase.storage.from(IMAGE_BUCKET).list(prefix, {
+			limit: to - from + 1,
+			offset: from,
+			sortBy: { column: "created_at", order: "desc" },
+		}),
+	);
 	if (error) throw error;
 
 	const found: StoredImage[] = [];
