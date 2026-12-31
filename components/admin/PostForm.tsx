@@ -9,6 +9,7 @@ import { PostPreview } from "@/components/admin/PostPreview";
 import { PostsListLink } from "@/components/admin/PostsListLink";
 import { PushNote, PushOption } from "@/components/admin/PushOption";
 import { TagPicker } from "@/components/admin/TagPicker";
+import { applyAlts, imagesNeedingAlt, needsAlt } from "@/lib/alt-text";
 import { postVersion } from "@/lib/post-version";
 import { greeklishSlug, imageNameFromUrl } from "@/lib/slug";
 
@@ -45,6 +46,45 @@ function localKey(id: string | undefined) {
 }
 
 type SaveOutcome = undefined | { push?: string; error?: string; version?: string; id?: string };
+
+// A Greek description of an image, or "" if none could be made (no key, offline, odd format).
+async function fetchAlt(url: string): Promise<string> {
+	try {
+		const response = await fetch("/api/admin/alt-text", {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({ url }),
+		});
+		const body = (await response.json()) as { alt?: string };
+
+		return response.ok ? (body.alt ?? "") : "";
+	} catch {
+		return "";
+	}
+}
+
+// Fills the alt texts still missing, three images at a time, in what is about to be saved.
+async function fillAlts(formData: FormData) {
+	const content = String(formData.get("content") ?? "");
+	const cover = String(formData.get("image_url") ?? "").trim();
+	const coverNeeds = cover && needsAlt(String(formData.get("image_alt") ?? ""), cover);
+	const urls = [...new Set([...imagesNeedingAlt(content), ...(coverNeeds ? [cover] : [])])];
+	const alts: Record<string, string> = {};
+
+	for (let i = 0; i < urls.length; i += 3) {
+		await Promise.all(
+			urls.slice(i, i + 3).map(async (url) => {
+				const alt = await fetchAlt(url);
+				if (alt) alts[url] = alt;
+			}),
+		);
+	}
+
+	formData.set("content", applyAlts(content, alts));
+	if (coverNeeds && alts[cover]) formData.set("image_alt", alts[cover]);
+
+	return { alts, coverAlt: coverNeeds ? (alts[cover] ?? "") : "" };
+}
 
 type DeviceLines = { phone: number; desktop: number };
 
@@ -417,12 +457,22 @@ export function PostForm({
 	// called from onSubmit, not as the form's action: after an action React puts the fields
 	// back to their old values, also when the save failed
 	const save = (formData: FormData) => {
-		const sentSnapshot = JSON.stringify(snapshotRef.current());
+		const snapshotAtSubmit = snapshotRef.current();
 
 		setSaveError("");
 
 		startSubmit(async () => {
 			let outcome: SaveOutcome;
+			const { alts, coverAlt } = await fillAlts(formData);
+			const sentSnapshot = JSON.stringify({
+				...snapshotAtSubmit,
+				content: applyAlts(snapshotAtSubmit.content, alts),
+				image_alt: coverAlt || snapshotAtSubmit.image_alt,
+			});
+
+			// shown in the editor too, also if the save fails, so nothing is paid for twice
+			setContent((current) => applyAlts(current, alts));
+			if (coverAlt) setImageAlt(coverAlt);
 
 			try {
 				outcome = await action(formData);
@@ -712,6 +762,21 @@ export function PostForm({
 					if (name && (!imageAlt || imageAlt === autoAltRef.current)) {
 						setImageAlt(name);
 						autoAltRef.current = name;
+					}
+
+					// then a real description, unless you typed your own meanwhile
+					if (!imageAlt || imageAlt === autoAltRef.current || imageAlt === name) {
+						void fetchAlt(url).then((alt) => {
+							if (!alt) return;
+
+							setImageAlt((current) => {
+								if (current && current !== autoAltRef.current) return current;
+
+								autoAltRef.current = alt;
+
+								return alt;
+							});
+						});
 					}
 				}}
 			/>

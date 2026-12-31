@@ -4,9 +4,14 @@ name: Daily backup
 # the list of images) is downloaded as one JSON file and kept as a workflow artifact for 90
 # days. Restore it from the admin page "Αντίγραφα ασφαλείας".
 #
+# The repository is public, so anyone signed in to GitHub can download the artifacts: they are
+# encrypted with BACKUP_PASSWORD. To open one, on your computer:
+#   openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in FILE.enc -out FILE
+#
 # One-time setup in the repository: Settings > Secrets and variables > Actions, add
 #   BACKUP_URL    https://www.greeceweather.gr/api/cron/backup
 #   CRON_SECRET   a long random text; put the SAME value in the site's environment variables
+#   BACKUP_PASSWORD   a long password of your own; keep it safe, without it no backup opens
 
 on:
   schedule:
@@ -23,7 +28,9 @@ jobs:
         env:
           BACKUP_URL: ${{ secrets.BACKUP_URL }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          BACKUP_PASSWORD: ${{ secrets.BACKUP_PASSWORD }}
         run: |
+          test -n "$BACKUP_PASSWORD" || { echo "BACKUP_PASSWORD secret is missing"; exit 1; }
           test -n "$BACKUP_URL" && test -n "$CRON_SECRET" || { echo "BACKUP_URL or CRON_SECRET secret is missing"; exit 1; }
           curl --fail --silent --show-error --retry 3 --retry-delay 20 \
             -H "Authorization: Bearer $CRON_SECRET" \
@@ -36,13 +43,6 @@ jobs:
             echo "$f: $(jq '[.tables[] | length] | add' "$f") rows"
           done
 
-      - name: Keep it
-        uses: actions/upload-artifact@v4
-        with:
-          name: greeceweather-backup
-          path: greeceweather-backup-*.json
-          retention-days: 90
-
       # the files themselves: a deleted image cannot be recovered from the JSON alone
       - name: Download the images
         run: |
@@ -50,13 +50,29 @@ jobs:
           jq -r '.storage[]? | [.name, .url] | @tsv' greeceweather-backup-*.json |
           while IFS=$'\t' read -r name url; do
             curl --fail --silent --show-error --retry 3 --create-dirs -o "images/$name" "$url" ||
-              echo "::warning::could not download $name"
+              echo "::warning::an image could not be downloaded"
           done
+
+      - name: Encrypt
+        env:
+          BACKUP_PASSWORD: ${{ secrets.BACKUP_PASSWORD }}
+        run: |
+          encrypt() { openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -pass env:BACKUP_PASSWORD "$@"; }
+          for f in greeceweather-backup-*.json; do
+            encrypt -in "$f" -out "$f.enc"
+          done
+          tar -cf - images | encrypt -out images.tar.enc
+
+      - name: Keep it
+        uses: actions/upload-artifact@v4
+        with:
+          name: greeceweather-backup
+          path: greeceweather-backup-*.json.enc
+          retention-days: 90
 
       - name: Keep the images
         uses: actions/upload-artifact@v4
         with:
           name: greeceweather-images
-          path: images
+          path: images.tar.enc
           retention-days: 7
-          if-no-files-found: ignore

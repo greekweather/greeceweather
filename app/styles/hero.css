@@ -2,7 +2,14 @@
 	position: relative;
 	overflow: hidden;
 	background:
-		linear-gradient(180deg, rgba(14, 34, 51, 0.5), rgba(14, 34, 51, 0.88)),
+		linear-gradient(
+			180deg,
+			rgba(14, 34, 51, 0.5),
+			rgba(14, 34, 51, 0.55) 25%,
+			rgba(14, 34, 51, 0.69) 50%,
+			rgba(14, 34, 51, 0.83) 75%,
+			rgba(14, 34, 51, 0.88)
+		),
 		var(--hero-background, var(--night)) center / cover no-repeat;
 	color: #fff;
 	padding: 104px 0 112px;

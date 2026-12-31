@@ -15,9 +15,7 @@ body {
 	font-family: var(--font-body);
 	font-size: 1rem;
 	line-height: 1.6;
-	background:
-		radial-gradient(900px 480px at 100% 0, rgba(26, 90, 150, 0.07), transparent 70%), var(--bg);
-	background-repeat: no-repeat;
+	background: var(--bg);
 	overflow-x: clip;
 }
 

@@ -173,8 +173,7 @@ export function OutlookGraphic({
 				<g transform={`translate(0 ${HEADER_H + MAP_H})`}>
 					<rect width={GRAPHIC_W} height={FOOTER_H} fill="#eef2f6" />
 					<text x={22} y={21} fontSize={12} fontWeight={700} fill="#c4161c">
-						ΑΝΕΠΙΣΗΜΗ ΕΚΤΙΜΗΣΗ του GreeceWeather.gr — δεν αποτελεί επίσημη πρόγνωση ή
-						προειδοποίηση.
+						ΑΝΕΠΙΣΗΜΗ ΕΚΤΙΜΗΣΗ του GreeceWeather.gr: δεν αποτελεί επίσημη πρόγνωση ή προειδοποίηση.
 					</text>
 					<text x={22} y={39} fontSize={11.5} fill="#38485a">
 						Επίσημες προειδοποιήσεις μπορούν να βρεθούν στους εθνικούς φορείς μετεωρολογίας κάθε

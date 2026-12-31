@@ -86,9 +86,7 @@ export function PostPreview({
 										))}
 									</div>
 
-									<span className="text-link">
-										Διαβάστε το άρθρο <span aria-hidden="true">→</span>
-									</span>
+									<span className="text-link">Διαβάστε το άρθρο</span>
 								</div>
 							</div>
 						</article>

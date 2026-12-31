@@ -37,6 +37,17 @@
 	background: #f5f7fa;
 }
 
+/* the small viewport: fits with the phone's address bar showing */
+@supports (height: 100svh) {
+	.login-wrap {
+		min-height: 70svh;
+	}
+
+	.admin-shell {
+		min-height: 100svh;
+	}
+}
+
 .admin-sidebar {
 	position: sticky;
 	top: 0;
@@ -224,7 +235,6 @@
 .admin-stat-card:hover {
 	border-color: #bfdbfe;
 	box-shadow: 0 5px 18px rgba(0, 0, 0, 0.06);
-	transform: translateY(-1px);
 }
 
 .admin-stat-card span {
@@ -628,7 +638,7 @@
 }
 
 .media-search input[type="search"]:focus {
-	outline: none;
+	outline: 2px solid transparent;
 	border-color: var(--accent);
 	box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
 }
@@ -785,7 +795,7 @@
 	font-size: 0.92rem;
 	line-height: 1.4;
 
-	outline: none;
+	outline: 2px solid transparent;
 	transition:
 		border-color 0.18s ease,
 		background 0.18s ease,
@@ -874,7 +884,7 @@ body:has(.admin-shell) .weather-banner {
 }
 
 .banner-option input[type="datetime-local"]:focus {
-	outline: none;
+	outline: 2px solid transparent;
 	border-color: var(--accent);
 	background: var(--a-card);
 	box-shadow: 0 0 0 3px rgba(29, 111, 232, 0.12);
@@ -909,7 +919,7 @@ body:has(.admin-shell) .weather-banner {
 }
 
 .banner-option select:focus {
-	outline: none;
+	outline: 2px solid transparent;
 	border-color: var(--accent);
 	box-shadow: 0 0 0 3px rgba(29, 111, 232, 0.12);
 }
@@ -1132,7 +1142,7 @@ body:has(.admin-shell) .weather-banner {
 	background: transparent;
 	color: inherit;
 	font: inherit;
-	outline: none;
+	outline: 2px solid transparent;
 }
 
 .tag-picker-menu {

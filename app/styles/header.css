@@ -2,9 +2,7 @@
 	position: sticky;
 	top: 0;
 	z-index: 20;
-	background: rgba(255, 255, 255, 0.92);
-	-webkit-backdrop-filter: saturate(1.4) blur(10px);
-	backdrop-filter: saturate(1.4) blur(10px);
+	background: var(--surface);
 	color: var(--text);
 	border-bottom: 1px solid var(--border);
 }
@@ -262,7 +260,6 @@
 	gap: 10px 14px;
 	padding: 14px 16px;
 	border: 1px solid var(--border);
-	border-left: 4px solid var(--accent);
 	border-radius: var(--radius-sm);
 	background: var(--surface);
 	box-shadow: var(--shadow);
@@ -295,7 +292,7 @@
 }
 
 .push-toast.warn {
-	border-left-color: var(--signal);
+	border-color: var(--signal);
 }
 
 .push-toast p {
@@ -470,11 +467,6 @@ body:has(.push-guide-overlay) .push-toasts {
 	color: var(--text);
 	text-align: center;
 	animation: tour-in 0.25s ease both;
-}
-
-.tour-icon {
-	font-size: 2.6rem;
-	line-height: 1;
 }
 
 .tour-card h2 {

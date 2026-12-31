@@ -133,7 +133,7 @@ export function vapidKeys() {
 	return {
 		publicKey,
 		privateKey,
-		subject: process.env.VAPID_SUBJECT || "mailto:admin@greeceweather.gr",
+		subject: process.env.VAPID_SUBJECT || "mailto:greeceweathergr@gmail.com",
 	};
 }
 

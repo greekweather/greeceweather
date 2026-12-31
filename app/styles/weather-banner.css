@@ -61,12 +61,7 @@
 	letter-spacing: 0.07em;
 	transition:
 		background 0.18s ease,
-		border-color 0.18s ease,
-		transform 0.18s ease;
-}
-
-.weather-banner-item:hover {
-	transform: translateY(-2px);
+		border-color 0.18s ease;
 }
 
 .weather-banner-forecast {
@@ -100,16 +95,6 @@
 	background: rgba(232, 164, 0, 0.26);
 }
 
-.weather-banner-arrow {
-	font-size: 1rem;
-	line-height: 1;
-	transition: transform 0.18s ease;
-}
-
-.weather-banner-item:hover .weather-banner-arrow {
-	transform: translateX(3px);
-}
-
 @media (max-width: 640px) {
 	.weather-banner {
 		padding: 19px 0 21px;
@@ -118,10 +103,6 @@
 	.weather-banner-inner {
 		width: calc(100% - 28px);
 		gap: 13px;
-	}
-
-	.weather-banner-title {
-		font-size: 0.98rem;
 	}
 
 	.weather-banner-items {
@@ -136,11 +117,6 @@
 		min-height: 39px;
 		box-sizing: border-box;
 		padding: 0 10px;
-		font-size: 0.7rem;
-	}
-
-	.weather-banner-arrow {
-		display: inline;
 	}
 
 	.weather-banner-title {

@@ -188,7 +188,7 @@
 	min-height: 46px;
 	padding: 0 12px;
 	border: 0;
-	outline: 0;
+	outline: 2px solid transparent;
 	background: transparent;
 	color: var(--text);
 	font: inherit;
@@ -331,19 +331,19 @@
 	display: grid;
 	gap: 8px;
 	padding: 12px 14px;
-	border-left: 5px solid var(--accent);
+	border: 1.5px solid var(--accent);
 	border-radius: var(--radius-sm);
 	background: var(--bg-deep);
 }
 
 .tool-verdict.step-2 {
-	border-left-color: var(--signal);
+	border-color: var(--signal);
 }
 
 .tool-verdict.step-3,
 .tool-verdict.step-4,
 .tool-verdict.step-5 {
-	border-left-color: #c0392b;
+	border-color: #c0392b;
 }
 
 .tool-verdict-title {
@@ -386,7 +386,7 @@
 	gap: 6px;
 	margin: 0;
 	padding: 10px 12px 10px 28px;
-	border-left: 4px solid var(--signal);
+	border: 1px solid var(--border);
 	border-radius: var(--radius-sm);
 	background: var(--bg-deep);
 	font-size: 0.92rem;
@@ -413,14 +413,14 @@
 .tool-confidence {
 	margin: 0;
 	padding: 10px 12px;
-	border-left: 4px solid var(--accent);
+	border: 1px solid var(--border);
 	border-radius: var(--radius-sm);
 	background: var(--bg-deep);
 	font-size: 0.92rem;
 }
 
 .tool-confidence.low {
-	border-left-color: var(--signal);
+	border-color: var(--signal);
 }
 
 .tool-facts {
@@ -580,7 +580,7 @@
 
 .tool-import textarea:focus {
 	border-color: var(--accent);
-	outline: 0;
+	outline: 2px solid transparent;
 	box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
 }
 
@@ -608,14 +608,14 @@
 .tool-import-status {
 	margin: 0;
 	padding: 10px 12px;
-	border-left: 4px solid var(--accent);
+	border: 1px solid var(--border);
 	border-radius: var(--radius-sm);
 	background: var(--bg-deep);
 	font-size: 0.92rem;
 }
 
 .tool-import-status.error {
-	border-left-color: #c0392b;
+	border-color: #c0392b;
 }
 
 .tool-skewt {
@@ -1098,7 +1098,6 @@
 	margin: 24px 0;
 	padding: 16px 18px;
 	border: 1.5px solid var(--border);
-	border-left: 5px solid var(--signal);
 	border-radius: var(--radius-sm);
 	background: var(--surface);
 }
@@ -1202,4 +1201,28 @@
 	display: block;
 	padding-left: 10px;
 	border-left: 8px solid;
+}
+
+/* holds the map's place while its data loads */
+.pmap-status.is-loading::after {
+	content: "";
+	display: block;
+	width: 100%;
+	aspect-ratio: 4 / 3;
+	margin-top: 10px;
+	border-radius: var(--radius);
+	background: var(--bg-deep);
+	animation: skeleton-pulse 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes skeleton-pulse {
+	to {
+		opacity: 0.55;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.pmap-status.is-loading::after {
+		animation: none;
+	}
 }

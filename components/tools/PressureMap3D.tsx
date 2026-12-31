@@ -482,7 +482,7 @@ export function PressureMap3D({
 					onPointerCancel={onPointerEnd}
 				/>
 
-				{!data && !error && <p className="pmap-status">Φόρτωση δεδομένων πίεσης…</p>}
+				{!data && !error && <p className="pmap-status is-loading">Φόρτωση δεδομένων πίεσης…</p>}
 
 				{error && (
 					<div className="pmap-status" role="alert">

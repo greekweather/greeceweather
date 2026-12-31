@@ -12,31 +12,27 @@ import { enablePush, usePush } from "@/lib/push-client";
 const SEEN = "gw-tour-seen-v1";
 const OPEN_EVENT = "gw-tour-open";
 
-type Step = { title: string; body: string; icon: string };
+type Step = { title: string; body: string; push?: boolean };
 
 const STEPS: Step[] = [
 	{
-		icon: "👋",
 		title: "Καλώς ήρθες στο GreeceWeather",
 		body: "Εδώ θα βρεις προγνώσεις, χάρτες και αναλύσεις για τον καιρό στην Ελλάδα. Μια σύντομη γνωριμία με όσα μπορείς να βρεις στην ιστοσελίδα.",
 	},
 	{
-		icon: "🗺️",
 		title: "Χάρτες πρόγνωσης",
 		body: "Στην ενότητα 'Χάρτες' βρίσκονται διάφοροι χάρτες καιρού της Ευρώπης για κάθε ημέρα, με δυνατότητα αποθήκευσης και κοινοποίησης. Υπάρχει επίσης αρχείο με παλαιότερους χάρτες.",
 	},
 	{
-		icon: "📰",
 		title: "Άρθρα",
 		body: "Στα άρθρα θα βρεις αναλύσεις, προγνώσεις και επεξηγήσεις καιρικών φαινομένων. Υπάρχει δυνατότητα αναζήτησης και φιλτραρίσματος ανά ετικέτα, ενώ οι επιλογές σου διατηρούνται κατά την περιήγηση.",
 	},
 	{
-		icon: "🔔",
+		push: true,
 		title: "Ειδοποιήσεις",
 		body: "Οι ειδοποιήσεις ενημερώνουν για νέους χάρτες, άρθρα και έκτακτα δελτία. Υπάρχει δυνατότητα επιλογής των ενημερώσεων που σε ενδιαφέρουν, καθώς και απενεργοποίησής τους οποιαδήποτε στιγμή.",
 	},
 	{
-		icon: "📲",
 		title: "Το GreeceWeather στην αρχική οθόνη",
 		body: "Η ιστοσελίδα μπορεί να προστεθεί στην αρχική οθόνη και να χρησιμοποιείται σαν εφαρμογή, χωρίς εγκατάσταση από κατάστημα. Σε iPhone, η επιλογή βρίσκεται στο μενού Κοινοποίηση, ενώ σε Android και υπολογιστή εμφανίζεται η επιλογή «Εγκατάσταση».",
 	},
@@ -113,7 +109,7 @@ export function SiteTour() {
 
 	const step = STEPS[index];
 	const last = index === STEPS.length - 1;
-	const canEnable = step.icon === "🔔" && state === "off";
+	const canEnable = step.push && state === "off";
 
 	return (
 		<div
@@ -126,10 +122,6 @@ export function SiteTour() {
 			}}
 		>
 			<div className="tour-card">
-				<div className="tour-icon" aria-hidden="true">
-					{step.icon}
-				</div>
-
 				<h2 id="tour-title">{step.title}</h2>
 				<p>{step.body}</p>
 

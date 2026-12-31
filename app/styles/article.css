@@ -97,8 +97,7 @@
 .article-body blockquote {
 	margin: 1.5em 0;
 	padding: 16px 20px;
-	border-left: 4px solid var(--signal);
-	border-radius: 0 12px 12px 0;
+	border-radius: var(--radius-sm);
 	background: #e9eef3;
 	color: #2a3540;
 }
@@ -358,10 +357,6 @@
 	}
 }
 
-.link-card-plain .link-card-body {
-	border-left: 4px solid var(--accent);
-}
-
 @media (max-width: 640px) {
 	.article {
 		padding-top: 36px;
@@ -414,4 +409,15 @@
 	border-radius: 12px;
 	background: var(--surface-soft, #f1f5f9);
 	overflow: hidden;
+}
+
+/* a quotation mark that opens a quote sits outside the text's edge (Safari) */
+.article-body blockquote {
+	hanging-punctuation: first last;
+}
+
+/* 0 and O look different in code */
+.article-body code,
+.article-body pre {
+	font-variant-numeric: slashed-zero;
 }

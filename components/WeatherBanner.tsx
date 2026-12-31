@@ -122,9 +122,6 @@ export async function WeatherBanner() {
 									className={`weather-banner-item ${item.className}`}
 								>
 									<span>{item.label}</span>
-									<span className="weather-banner-arrow" aria-hidden="true">
-										→
-									</span>
 								</a>
 							</ExpiresAt>
 						))}

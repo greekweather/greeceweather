@@ -42,7 +42,7 @@ export function PostCard({ post }: { post: PostSummary }) {
 					</div>
 
 					<a className="text-link" href={`/posts/${post.slug}`}>
-						Διαβάστε το άρθρο <span aria-hidden="true">→</span>
+						Διαβάστε το άρθρο
 					</a>
 				</div>
 			</div>

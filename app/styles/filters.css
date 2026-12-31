@@ -84,7 +84,7 @@
 	background: var(--surface);
 	color: var(--text);
 	font: inherit;
-	outline: none;
+	outline: 2px solid transparent;
 	transition:
 		border-color 0.2s ease,
 		box-shadow 0.2s ease;

@@ -4,8 +4,10 @@ import "./globals.css";
 import { Analytics } from "@vercel/analytics/next";
 import Image from "next/image";
 import Link from "next/link";
+import { Suspense } from "react";
 import { AdminLink } from "@/components/AdminLink";
 import { InstallApp } from "@/components/InstallApp";
+import { LoadProgress } from "@/components/LoadProgress";
 import { MobileTabBar } from "@/components/MobileTabBar";
 import { NotificationGuide } from "@/components/NotificationGuide";
 import { PushToggle } from "@/components/PushToggle";
@@ -80,6 +82,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
 				<ThemeSync />
 				<PwaRegister />
 				<RefreshOnNavigate />
+				<Suspense>
+					<LoadProgress />
+				</Suspense>
 				<Link className="skip-link" href="#content">
 					Μετάβαση στο περιεχόμενο
 				</Link>
@@ -119,6 +124,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
 						<InstallApp />
 						<PushToggle />
 						<TourButton />
+						<Link href="/privacy">Απόρρητο</Link>
+						<Link href="/terms">Όροι χρήσης</Link>
 					</div>
 				</footer>
 				<NotificationGuide />

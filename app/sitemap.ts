@@ -90,6 +90,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 			changeFrequency: "monthly" as const,
 			priority: 0.5,
 		},
+		...["privacy", "terms"].map((page) => ({
+			url: `${siteUrl}/${page}`,
+			changeFrequency: "yearly" as const,
+			priority: 0.2,
+		})),
 		...outlooks.map((outlook) => ({
 			url: `${siteUrl}/outlooks/${outlook.slug}`,
 			lastModified: new Date(outlook.updated_at),
