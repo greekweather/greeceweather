@@ -1,6 +1,6 @@
 // Greek alt texts for article images. No imports, so scripts/fill-alt-text.mjs can use it too.
 
-const MODEL = "claude-haiku-5-5";
+const MODEL = "@cf/google/gemma-4-26b-a4b-it";
 
 const PROMPT = `Γράψε alt text στα ελληνικά για αυτή την εικόνα από ελληνική ιστοσελίδα καιρού.
 Περίγραψε απλά τι φαίνεται, σε μία σύντομη πρόταση έως 120 χαρακτήρες, π.χ. «Θάλασσα, με μια καταιγίδα να πλησιάζει στο βάθος».
@@ -47,47 +47,71 @@ export function applyAlts(markdown: string, alts: Record<string, string>) {
 	);
 }
 
-/** Asks Claude what the picture shows. The address must be public and https. */
-export async function describeImage(url: string, apiKey: string): Promise<string> {
-	const response = await fetch("https://api.anthropic.com/v1/messages", {
-		method: "POST",
-		headers: {
-			"content-type": "application/json",
-			"x-api-key": apiKey,
-			"anthropic-version": "2023-06-01",
-		},
-		body: JSON.stringify({
-			model: MODEL,
-			max_tokens: 1000,
-			output_config: { effort: "low" },
-			messages: [
-				{
-					role: "user",
-					content: [
-						{ type: "image", source: { type: "url", url } },
-						{ type: "text", text: PROMPT },
-					],
-				},
-			],
-		}),
-		signal: AbortSignal.timeout(30_000),
-	});
+export type AiKeys = { account: string; token: string };
 
-	if (!response.ok) {
-		throw new Error(`Claude ${response.status}: ${(await response.text()).slice(0, 300)}`);
+/** The free daily allowance is used up: trying again today is pointless. */
+export class QuotaError extends Error {}
+
+// the model is sent the picture itself, not its address
+async function asDataUrl(url: string) {
+	const response = await fetch(url, { signal: AbortSignal.timeout(20_000) });
+	const type = (response.headers.get("content-type") ?? "").split(";")[0];
+
+	if (!response.ok || !/^image\/(jpeg|png|webp|gif)$/.test(type)) {
+		throw new Error(`not a readable image (${response.status} ${type})`);
 	}
 
-	const body = (await response.json()) as { content?: { type: string; text?: string }[] };
-	const text = (body.content ?? [])
-		.map((block) => (block.type === "text" ? block.text : ""))
-		.join("")
+	const bytes = await response.arrayBuffer();
+
+	if (bytes.byteLength > 6_000_000) throw new Error("image too large");
+
+	return `data:${type};base64,${Buffer.from(bytes).toString("base64")}`;
+}
+
+/** Asks Gemma, on Cloudflare Workers AI, what the picture shows. */
+export async function describeImage(url: string, keys: AiKeys): Promise<string> {
+	const image = await asDataUrl(url);
+	const response = await fetch(
+		`https://api.cloudflare.com/client/v4/accounts/${keys.account}/ai/v1/chat/completions`,
+		{
+			method: "POST",
+			headers: { "content-type": "application/json", authorization: `Bearer ${keys.token}` },
+			body: JSON.stringify({
+				model: MODEL,
+				max_tokens: 1000,
+				// one short sentence needs no reasoning, which would only use up the allowance
+				chat_template_kwargs: { enable_thinking: false },
+				messages: [
+					{
+						role: "user",
+						content: [
+							{ type: "text", text: PROMPT },
+							{ type: "image_url", image_url: { url: image } },
+						],
+					},
+				],
+			}),
+			signal: AbortSignal.timeout(30_000),
+		},
+	);
+
+	if (!response.ok) {
+		const detail = (await response.text()).slice(0, 300);
+
+		if (response.status === 429 && /daily|neurons/i.test(detail)) throw new QuotaError(detail);
+
+		throw new Error(`Cloudflare AI ${response.status}: ${detail}`);
+	}
+
+	const body = (await response.json()) as { choices?: { message?: { content?: string } }[] };
+	const text = (body.choices?.[0]?.message?.content ?? "")
 		// nothing that could break the markdown or the attribute
-		.replace(/[[\]()"«»\n\r]+/g, " ")
+		.replace(/[[\]()"«»*\n\r]+/g, " ")
 		.replace(/\s+/g, " ")
 		.trim()
 		.slice(0, 180);
 
-	if (!/\p{Script=Greek}/u.test(text)) throw new Error("Claude gave no Greek text");
+	if (!/\p{Script=Greek}/u.test(text)) throw new Error("the model gave no Greek text");
 
 	return text;
 }

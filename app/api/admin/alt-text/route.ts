@@ -6,12 +6,13 @@ import { log, safeError } from "@/lib/log";
 import { isSameOrigin } from "@/lib/request-guard";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 40;
+export const maxDuration = 60;
 
 const headers = { "Cache-Control": "private, no-store" };
 const bodySchema = z.object({ url: z.string().min(1).max(2000) });
 
-// A Greek description of one article image, for its alt text. Admin only: every call costs money.
+// A Greek description of one article image, for its alt text. Admin only: every call uses up the
+// free daily allowance.
 export async function POST(request: Request) {
 	if (!isSameOrigin(request)) {
 		return NextResponse.json({ error: "forbidden" }, { status: 403, headers });
@@ -21,9 +22,11 @@ export async function POST(request: Request) {
 		return NextResponse.json({ error: "unauthorized" }, { status: 401, headers });
 	}
 
-	const apiKey = process.env.ANTHROPIC_API_KEY;
+	const { CLOUDFLARE_ACCOUNT_ID: account, CLOUDFLARE_API_TOKEN: token } = process.env;
 
-	if (!apiKey) return NextResponse.json({ error: "no key" }, { status: 503, headers });
+	if (!account || !token) {
+		return NextResponse.json({ error: "no key" }, { status: 503, headers });
+	}
 
 	let url: URL;
 
@@ -40,7 +43,10 @@ export async function POST(request: Request) {
 	}
 
 	try {
-		return NextResponse.json({ alt: await describeImage(url.href, apiKey) }, { headers });
+		return NextResponse.json(
+			{ alt: await describeImage(url.href, { account, token }) },
+			{ headers },
+		);
 	} catch (error) {
 		log.error("alt_text.failed", { error: safeError(error) });
 

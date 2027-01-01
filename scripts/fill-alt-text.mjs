@@ -1,11 +1,18 @@
 // Gives every image of every article a Greek alt text where one is missing.
-// Without APPLY=true it only lists what it would write (the descriptions are still paid for).
-// Needs SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY and ANTHROPIC_API_KEY.
-import { applyAlts, describeImage, imagesNeedingAlt, needsAlt } from "../lib/alt-text.ts";
+// Without APPLY=true it only lists what it would write (it still uses the free daily allowance).
+// Needs SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN.
+import {
+	applyAlts,
+	describeImage,
+	imagesNeedingAlt,
+	needsAlt,
+	QuotaError,
+} from "../lib/alt-text.ts";
 
-const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY: key, ANTHROPIC_API_KEY: apiKey } = process.env;
-if (!SUPABASE_URL || !key || !apiKey) {
-	throw new Error("SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY or ANTHROPIC_API_KEY is missing");
+const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY: key } = process.env;
+const ai = { account: process.env.CLOUDFLARE_ACCOUNT_ID, token: process.env.CLOUDFLARE_API_TOKEN };
+if (!SUPABASE_URL || !key || !ai.account || !ai.token) {
+	throw new Error("a SUPABASE_ or CLOUDFLARE_ secret is missing");
 }
 
 const SITE = process.env.SITE_URL || "https://www.greeceweather.gr";
@@ -27,13 +34,22 @@ async function request(path, init = {}) {
 
 const known = new Map();
 let failed = 0;
+let outOfQuota = false;
 
 async function describe(url) {
+	if (outOfQuota) return known.get(url) ?? "";
+
 	if (!known.has(url)) {
 		try {
-			known.set(url, await describeImage(new URL(url, SITE).href, apiKey));
+			known.set(url, await describeImage(new URL(url, SITE).href, ai));
 			console.log(`${url}\n  -> ${known.get(url)}`);
 		} catch (error) {
+			if (error instanceof QuotaError) {
+				// what is done so far is kept; a later run continues from there
+				outOfQuota = true;
+				console.log("today's free allowance is used up: run this again tomorrow");
+				return "";
+			}
 			failed++;
 			known.set(url, "");
 			console.log(`${url}\n  FAILED: ${error.message}`);
