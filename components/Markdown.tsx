@@ -2,6 +2,7 @@ import type { Element, ElementContent } from "hast";
 import ReactMarkdown from "react-markdown";
 import rehypeSanitize from "rehype-sanitize";
 import remarkGfm from "remark-gfm";
+import { FacebookEmbed } from "@/components/FacebookEmbed";
 import { LinkCard } from "@/components/LinkCard";
 
 function textOf(node: ElementContent): string {
@@ -153,19 +154,7 @@ export function Markdown({ content }: { content: string }) {
 				) : (
 					// biome-ignore lint/suspicious/noArrayIndexKey: static split of one string
 					<div className="embed-wrap" key={index}>
-						<iframe
-							className="embed-frame"
-							src={piece.embed.src}
-							title="Ενσωματωμένο βίντεο Facebook"
-							width={piece.embed.width}
-							height={piece.embed.height}
-							style={{ maxWidth: "100%" }}
-							loading="lazy"
-							allowFullScreen
-							allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
-							sandbox="allow-scripts allow-same-origin allow-popups allow-presentation"
-							referrerPolicy="origin-when-cross-origin"
-						/>
+						<FacebookEmbed {...piece.embed} />
 					</div>
 				),
 			)}

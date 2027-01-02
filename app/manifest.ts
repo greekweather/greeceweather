@@ -25,7 +25,6 @@ export default function manifest(): MetadataRoute.Manifest {
 			},
 		],
 		shortcuts: [
-			{ name: "Διαχείριση", short_name: "Admin", url: "/admin" },
 			{ name: "Άρθρα", url: "/posts" },
 			{ name: "Χάρτες", url: "/outlooks" },
 		],

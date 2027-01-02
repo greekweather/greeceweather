@@ -32,6 +32,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 						<span>Σύστημα</span>
 
 						<Link href="/admin/backup">Αντίγραφα ασφαλείας</Link>
+						<Link href="/admin/devices">Συσκευές</Link>
 					</div>
 				</nav>
 
@@ -53,6 +54,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 				<Link href="/admin/tags">Ετικέτες</Link>
 				<Link href="/admin/media">Πολυμέσα</Link>
 				<Link href="/admin/backup">Αντίγραφα ασφαλείας</Link>
+				<Link href="/admin/devices">Συσκευές</Link>
 				<Link href="/">← Δημόσια σελίδα</Link>
 				<form action={signOutAction}>
 					<button type="submit">Αποσύνδεση</button>

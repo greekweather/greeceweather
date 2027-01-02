@@ -2,6 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
+import { PasswordInput } from "@/components/PasswordInput";
 import { createClient } from "@/lib/supabase/client";
 
 function LoginForm() {
@@ -114,9 +115,8 @@ function LoginForm() {
 						<div className="form-field">
 							<label htmlFor="password">Κωδικός</label>
 
-							<input
+							<PasswordInput
 								id="password"
-								type="password"
 								autoComplete="current-password"
 								required
 								value={password}

@@ -1944,8 +1944,52 @@ body:has(.admin-shell) .weather-banner {
 }
 
 .admin-pager .gap {
-	border-color: transparent;
+	min-width: 40px;
+	min-height: 40px;
+	border: 1px solid transparent;
+	border-radius: 8px;
 	background: transparent;
+	color: inherit;
+	font: inherit;
+	font-weight: 600;
+	cursor: pointer;
+	transition:
+		border-color 0.2s ease,
+		background-color 0.2s ease;
+}
+
+.admin-pager .gap:hover {
+	border-color: var(--accent);
+}
+
+.admin-pager .page-jump {
+	width: 72px;
+	min-height: 40px;
+	box-sizing: border-box;
+	padding: 0 8px;
+	border: 1px solid var(--accent);
+	border-radius: 8px;
+	background: var(--a-card, #fff);
+	color: var(--a-strong, inherit);
+	/* 16px or more: iOS does not zoom into the field */
+	font: inherit;
+	font-size: 1rem;
+	font-weight: 600;
+	text-align: center;
+	animation: page-jump-in 0.2s ease;
+}
+
+@keyframes page-jump-in {
+	from {
+		width: 40px;
+		opacity: 0;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.admin-pager .page-jump {
+		animation: none;
+	}
 }
 
 .backup-downloads {

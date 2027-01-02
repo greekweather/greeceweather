@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isAllowedDevice } from "@/lib/device-session";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -9,6 +10,8 @@ export async function GET() {
 	const headers = { "Cache-Control": "private, no-store" };
 
 	try {
+		if (!(await isAllowedDevice())) return NextResponse.json({ admin: false }, { headers });
+
 		const supabase = await createClient();
 		const { data, error } = await supabase.auth.getUser();
 

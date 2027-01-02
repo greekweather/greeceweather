@@ -6,6 +6,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 import { AdminLink } from "@/components/AdminLink";
+import { CookieConsent, CookieSettingsButton } from "@/components/CookieConsent";
 import { InstallApp } from "@/components/InstallApp";
 import { LoadProgress } from "@/components/LoadProgress";
 import { MobileTabBar } from "@/components/MobileTabBar";
@@ -124,12 +125,14 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
 						<InstallApp />
 						<PushToggle />
 						<TourButton />
+						<CookieSettingsButton />
 						<Link href="/privacy">Απόρρητο</Link>
 						<Link href="/terms">Όροι χρήσης</Link>
 					</div>
 				</footer>
 				<NotificationGuide />
 				<SiteTour />
+				<CookieConsent />
 				<Analytics />
 			</body>
 		</html>

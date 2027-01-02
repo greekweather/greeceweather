@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { CONSENT_ANSWERED, GA_ID, readConsent } from "@/lib/consent";
 import { enablePush, usePush } from "@/lib/push-client";
 
 // A short welcome tour, shown once to a NEW visitor.
@@ -64,6 +65,10 @@ export function SiteTour() {
 			setOpen(true);
 		};
 
+		const later = () => {
+			timer = window.setTimeout(show, 1200);
+		};
+
 		window.addEventListener(OPEN_EVENT, show);
 
 		let seen = false;
@@ -80,10 +85,16 @@ export function SiteTour() {
 		let timer: number | undefined;
 
 		if (!seen && returning) markSeen();
-		else if (!seen && !admin) timer = window.setTimeout(show, 1200);
+		else if (!seen && !admin) {
+			// the cookie question comes first: never two windows at once
+			if (GA_ID && readConsent() === null) {
+				window.addEventListener(CONSENT_ANSWERED, later, { once: true });
+			} else later();
+		}
 
 		return () => {
 			window.removeEventListener(OPEN_EVENT, show);
+			window.removeEventListener(CONSENT_ANSWERED, later);
 			window.clearTimeout(timer);
 		};
 	}, []);

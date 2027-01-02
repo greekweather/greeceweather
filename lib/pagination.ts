@@ -27,7 +27,12 @@ export function pageWindow(page: number, pages: number): (number | null)[] {
 	const out: (number | null)[] = [];
 
 	for (const [index, n] of numbers.entries()) {
-		if (index > 0 && n - (numbers[index - 1] ?? 0) > 1) out.push(null);
+		const previous = numbers[index - 1] ?? n;
+
+		// "…" only when at least two pages are hidden: a single one is shown as itself
+		if (n - previous === 2) out.push(n - 1);
+		else if (n - previous > 2) out.push(null);
+
 		out.push(n);
 	}
 

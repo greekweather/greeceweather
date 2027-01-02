@@ -1,6 +1,10 @@
+import { PageJump } from "@/components/admin/PageJump";
 import { PageSizeSelect } from "@/components/admin/PageSizeSelect";
 import { PAGE_SIZE_OPTIONS } from "@/lib/page-size-shared";
 import { pageWindow } from "@/lib/pagination";
+
+// stands for the page number in the address the "…" field opens
+const PAGE_TOKEN = 987654321;
 
 // Page links under an admin list. `href(n)` builds the link for page n, so each list keeps
 // its own filters and sorting when the page changes.
@@ -66,7 +70,7 @@ export function Pagination({
 					{pageWindow(page, pages).map((n, index) => (
 						<li key={n ?? `gap-${index}`}>
 							{n === null ? (
-								<span className="gap">…</span>
+								<PageJump pages={pages} pattern={href(PAGE_TOKEN)} token={PAGE_TOKEN} />
 							) : n === page ? (
 								<span className="current" aria-current="page">
 									{n}

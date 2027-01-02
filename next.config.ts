@@ -8,15 +8,22 @@ try {
 	supabaseHost = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").host;
 } catch {}
 
+// Google Analytics: allowed only when an id is set, and loaded only after consent
+const analytics = Boolean(process.env.NEXT_PUBLIC_GA_ID);
+const gaScripts = analytics ? " https://www.googletagmanager.com" : "";
+const gaConnect = analytics
+	? " https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com"
+	: "";
+
 // Next.js injects small inline scripts, so script-src needs 'unsafe-inline'.
 // Everything else (framing, plugins, base tag, form targets, origins) is locked down.
 const csp = [
 	"default-src 'self'",
-	`script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
+	`script-src 'self' 'unsafe-inline'${gaScripts}${isDev ? " 'unsafe-eval'" : ""}`,
 	"style-src 'self' 'unsafe-inline'",
 	"img-src 'self' data: blob: https:",
 	"font-src 'self' data:",
-	`connect-src 'self'${supabaseHost ? ` https://${supabaseHost} wss://${supabaseHost}` : ""}${isDev ? " ws:" : ""}`,
+	`connect-src 'self'${supabaseHost ? ` https://${supabaseHost} wss://${supabaseHost}` : ""}${gaConnect}${isDev ? " ws:" : ""}`,
 	"worker-src 'self' blob:",
 	"frame-src https://www.facebook.com https://web.facebook.com",
 	"frame-ancestors 'none'",
@@ -67,6 +74,10 @@ const nextConfig: NextConfig = {
 			},
 			{
 				source: "/admin/:path*",
+				headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+			},
+			{
+				source: "/pair",
 				headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
 			},
 		];
